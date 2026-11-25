@@ -2,7 +2,7 @@
   "name": "@pio/api",
   "version": "0.0.1",
   "description": "Pass It On API - NestJS backend",
-  "author": "",
+  "author": "self",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
