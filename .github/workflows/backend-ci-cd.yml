@@ -1,0 +1,49 @@
+name: Backend CI/CD
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  Workflow_dispatch:
+
+PERMISSIONS:
+  contents: read
+
+JOBS:
+  backend-ci:
+    name: Backend Quality Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout respository
+        uses: actions/checkout@v4
+
+      - name: Set up PNPM
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "pnpm"
+          cahe-dependency-path: apps/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint Backend 
+        run: pnpm --filter @pio/api exec eslint src test
+
+      - name: Run TypeScript type checking
+        run: pnpm --filter @pio/api typecheck
+
+      - name: Run unit tests
+        run: pnpm --filter @pio/api test --ci
+
+      - name: Run E2E tests
+        run: pnpm --filter @pio/api test:e2e --ci
+
+      - name: Build backend
+        run: pnpm --filter @pio/api build
