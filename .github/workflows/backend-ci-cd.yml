@@ -47,3 +47,24 @@ JOBS:
 
       - name: Build backend
         run: pnpm --filter @pio/api build
+
+  backend-deploy:
+    name: Deploy Backend to Render
+
+    needs: backend-ci
+
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Trigger Render Deployment
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --data-urlencode "ref=${COMMIT_SHA}" \
+            "$DEPLOY_HOOK"
