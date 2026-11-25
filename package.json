@@ -1,0 +1,30 @@
+{
+  "name": "Pass-It-On",
+  "version": "0.0.1",
+  "description": "Pass It On - Community Marketplace Platform",
+  "private": "true",
+  "scripts": {
+    "dev:api": "pnpm --filter @pio/api start:dev",
+    "dev:web": "pnpm --filter @pio/web dev",
+    "dev": "pnpm -r --parallel --filter @pio/api --filter @pio/web run dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.23.0",
+  "type": "module"
+}

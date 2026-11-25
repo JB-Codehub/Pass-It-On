@@ -1,0 +1,135 @@
+
+# ==================================================
+# Pass It On - Git Ignore Configuration
+# ==================================================
+
+# --------------------------------------------------
+# Dependencies
+# --------------------------------------------------
+node_modules/
+.pnpm-store/
+.pnp/
+.pnp.*
+
+# --------------------------------------------------
+# Environment Variables and Secrets
+# --------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets.local.json
+credentials.local.json
+
+# --------------------------------------------------
+# NestJS Build Output
+# --------------------------------------------------
+dist/
+out/
+
+# --------------------------------------------------
+# Next.js Build Output
+# --------------------------------------------------
+.next/
+.vercel/
+next-env.d.ts
+
+# --------------------------------------------------
+# TypeScript
+# --------------------------------------------------
+*.tsbuildinfo
+
+# --------------------------------------------------
+# Cache
+# --------------------------------------------------
+.cache/
+.turbo/
+.eslintcache
+.prettiercache
+.swc/
+.nx/cache/
+
+# --------------------------------------------------
+# Application Logs
+# --------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --------------------------------------------------
+# Testing and Coverage
+# --------------------------------------------------
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+blob-report/
+
+# --------------------------------------------------
+# Generated Reports
+# --------------------------------------------------
+/apps/reports/*
+!/apps/reports/.gitkeep
+!/apps/reports/README.md
+
+# --------------------------------------------------
+# Database Local Files and Backups
+# --------------------------------------------------
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+/apps/database/backups/
+
+# --------------------------------------------------
+# Temporary Files
+# --------------------------------------------------
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# --------------------------------------------------
+# IDE and Editor Configuration
+# --------------------------------------------------
+.idea/
+.vs/
+*.suo
+*.user
+*.iml
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# --------------------------------------------------
+# Operating System Files
+# --------------------------------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --------------------------------------------------
+# Local Deployment and Infrastructure
+# --------------------------------------------------
+.serverless/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
