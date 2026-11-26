@@ -10,6 +10,9 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - ".editorconfig"
+      - ".gitattributes"
+      - ".npmrc"
       - ".github/workflows/frontend-ci-cd.yml"
 
   pull_request:
@@ -21,12 +24,19 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - ".editorconfig"
+      - ".gitattributes"
+      - ".npmrc"
       - ".github/workflows/frontend-ci-cd.yml"
 
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ==========================================
@@ -71,6 +81,7 @@ jobs:
           NEXT_PUBLIC_API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: pnpm --filter @pio/web build
 
-    # ==========================================
-    # Continuous Deployment
-    # ==========================================
+  # ==========================================
+  # Continuous Deployment
+  # To be implemented after CI verification
+  # ==========================================
