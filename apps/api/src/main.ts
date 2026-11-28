@@ -35,24 +35,6 @@ async function bootstrap(): Promise<void> {
   await app.listen(port, '0.0.0.0');
 
   logger.info({ port }, 'Server is running');
-
-  // Temporary logging tests.
-  logger.trace('Testing trace logging');
-  logger.debug('Testing debug logging');
-  logger.info('Testing information logging');
-  logger.warn('Testing warning logging');
-  logger.error('Testing error logging');
-
-  logger.fatal({ password: 'dummy-test-password' }, 'Testing fatal logging');
-
-  logger.info(
-    {
-      password: 'dummy-test-password',
-      accessToken: 'dummy-test-token',
-      otp: '123456',
-    },
-    'Testing sensitive data redaction',
-  );
 }
 
 void bootstrap().catch(() => {
