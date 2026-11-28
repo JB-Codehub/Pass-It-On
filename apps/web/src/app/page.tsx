@@ -31,11 +31,11 @@ export default function HomePage() {
         </p>
         {counter % 2 === 0 ? (
           <span className="rounded-full bg-green-100 px-4 py-2 text-sm text-green-800">
-            It's even!
+            Its even!
           </span>
         ) : (
           <span className="rounded-full bg-red-100 px-4 py-2 text-sm text-red-800">
-            It's odd!
+            Its odd!
           </span>
         )}
       </div>
