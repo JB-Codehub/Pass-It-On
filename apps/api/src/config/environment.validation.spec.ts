@@ -6,6 +6,8 @@ describe('validateEnvironment', () => {
       NODE_ENV: 'development',
       PORT: 3001,
       CORS_ORIGINS: ['http://localhost:3000'],
+      SECRET_PROVIDER: 'local',
+      LOG_LEVEL: 'debug',
     });
   });
 
@@ -89,6 +91,8 @@ describe('validateEnvironment', () => {
       NODE_ENV: 'production',
       PORT: 10000,
       CORS_ORIGINS: ['https://example.com'],
+      SECRET_PROVIDER: 'local',
+      LOG_LEVEL: 'info',
     });
   });
 });

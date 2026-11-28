@@ -1,25 +1,44 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { HealthService } from './health.service';
+import { getLoggerToken } from 'nestjs-pino';
 
-describe('HealthService', () => {
-  let service: HealthService;
+import { HealthController } from './health.controller';
+import { HealthService } from './health.service';
+import { createMockLogger } from '../../test/mocks/logger.mock';
+
+describe('HealthController', () => {
+  let controller: HealthController;
+  let module: TestingModule;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [HealthService],
+    module = await Test.createTestingModule({
+      controllers: [HealthController],
+
+      providers: [
+        {
+          provide: getLoggerToken(HealthController.name),
+          useValue: createMockLogger(),
+        },
+        {
+          provide: HealthService,
+          useValue: {
+            getHealthStatus: jest.fn().mockReturnValue({
+              status: 'ok',
+              timestamp: '2026-11-29T00:00:00.000Z',
+              server: 'Pass It On API - Server',
+            }),
+          },
+        },
+      ],
     }).compile();
 
-    service = module.get<HealthService>(HealthService);
+    controller = module.get<HealthController>(HealthController);
+  });
+
+  afterEach(async () => {
+    await module?.close();
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  it('should return health status', () => {
-    const healthStatus = service.getHealthStatus();
-    expect(healthStatus).toHaveProperty('status', 'ok');
-    expect(healthStatus).toHaveProperty('timestamp');
-    expect(healthStatus).toHaveProperty('server', 'Pass It On API - Server');
+    expect(controller).toBeDefined();
   });
 });

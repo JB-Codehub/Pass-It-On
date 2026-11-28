@@ -1,4 +1,4 @@
-import { EnvironmentVariables } from './environment';
+import type { EnvironmentVariables } from './environment';
 
 export function validateEnvironment(
   config: Record<string, unknown>,
@@ -58,10 +58,40 @@ export function validateEnvironment(
       throw new Error('CORS_ORIGINS must contain valid HTTP or HTTPS origins');
     }
   }
+  const logLevel =
+    config.LOG_LEVEL ??
+    (nodeEnv === 'test'
+      ? 'silent'
+      : nodeEnv === 'development'
+        ? 'debug'
+        : 'info');
+
+  if (
+    logLevel !== 'trace' &&
+    logLevel !== 'debug' &&
+    logLevel !== 'info' &&
+    logLevel !== 'warn' &&
+    logLevel !== 'error' &&
+    logLevel !== 'fatal' &&
+    logLevel !== 'silent'
+  ) {
+    throw new Error('Invalid LOG_LEVEL');
+  }
+  const secretProvider = config.SECRET_PROVIDER ?? 'local';
+
+  if (
+    secretProvider !== 'local' &&
+    secretProvider !== 'infisical' &&
+    secretProvider !== 'aws'
+  ) {
+    throw new Error('Invalid SECRET_PROVIDER');
+  }
 
   return {
     NODE_ENV: nodeEnv,
     PORT: port,
     CORS_ORIGINS: corsOrigins,
+    SECRET_PROVIDER: secretProvider,
+    LOG_LEVEL: logLevel,
   };
 }

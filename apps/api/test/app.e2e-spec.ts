@@ -34,6 +34,25 @@ describe('AppController (e2e)', () => {
       });
   });
 
+  it('should return a standardized 404 response', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/non-existing-route')
+      .expect(404);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      statusCode: 404,
+      errorCode: 'NOT_FOUND',
+      path: '/non-existing-route',
+    });
+
+    expect(response.headers['x-request-id']).toEqual(expect.any(String));
+
+    expect(response.body).toMatchObject({
+      requestId: response.headers['x-request-id'],
+    });
+  });
+
   afterEach(async () => {
     await app.close();
   });

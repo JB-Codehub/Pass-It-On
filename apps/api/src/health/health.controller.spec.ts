@@ -1,17 +1,35 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getLoggerToken } from 'nestjs-pino';
 import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
+import { createMockLogger } from '../../test/mocks/logger.mock';
 
 describe('HealthController', () => {
   let controller: HealthController;
+  let module: TestingModule;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       controllers: [HealthController],
-      providers: [HealthService],
+      providers: [
+        {
+          provide: getLoggerToken(HealthController.name),
+          useValue: createMockLogger(),
+        },
+        {
+          provide: HealthService,
+          useValue: {
+            getHealthStatus: jest.fn(),
+          },
+        },
+      ],
     }).compile();
 
     controller = module.get<HealthController>(HealthController);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {
