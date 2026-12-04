@@ -1,0 +1,437 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import pg from "pg";
+import { localUrl, migrate, seed } from "../../database/run.mjs";
+import { RegistrationService } from "../../apps/api/dist/modules/identity/registration.service.js";
+import { OperationsService } from "../../apps/api/dist/modules/administration/operations.service.js";
+import { seedAdmin } from "../../../scripts/seed-admin.mjs";
+import { StaffPasskeys } from "../../apps/api/dist/modules/identity/staff-passkeys.js";
+import {
+  LoginService,
+  digest,
+} from "../../apps/api/dist/modules/identity/login.service.js";
+test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation", async () => {
+  const url = new URL(await localUrl());
+  const owner = new pg.Client({ connectionString: url.href });
+  await owner.connect();
+  const database = "pio_test_" + randomUUID().replaceAll("-", "");
+  try {
+    await owner.query("CREATE DATABASE " + database);
+    url.pathname = "/" + database;
+    process.env.DATABASE_URL = url.href;
+    process.env.PIO_DB_ENV = "test";
+    process.env.DEV_ALLOW_PASSWORD_STAFF = "true";
+    const registration = new RegistrationService(),
+      ops = new OperationsService(registration);
+    const db = registration.db;
+    try {
+      const fixturePassword = randomBytes(20).toString("hex");
+      const c = await db.connect();
+      try {
+        await migrate(c);
+        await seed(c);
+        const password = fixturePassword,
+          setup = randomBytes(24).toString("hex");
+        const oldPhone = "+12025550170",
+          newPhone = "+12025550171";
+        await seedAdmin(c, oldPhone, password, true);
+        const ownerConfig = { login: "test.owner", keyHash: digest(setup) };
+        await assert.rejects(
+          seedAdmin(c, newPhone, password, true, ownerConfig),
+        );
+        await seedAdmin(c, newPhone, password, true, ownerConfig, oldPhone);
+        await seedAdmin(c, newPhone, password, true, ownerConfig, oldPhone);
+        const login = new LoginService(registration);
+        await assert.rejects(
+          login.login({ phone: oldPhone, password }, "test"),
+          (e) => e.status === 401,
+        );
+        const session = await login.login(
+          { phone: "TEST.OWNER", password },
+          "test",
+        );
+        const cookie = "pio_session=" + session.token,
+          devices = new StaffPasskeys(registration);
+        const { csrf, needsSetupCode } = await devices.info(cookie);
+        assert.ok(needsSetupCode);
+        process.env.APP_ORIGIN = "https://example.test";
+        await assert.rejects(
+          devices.options(cookie, csrf, "incorrect"),
+          (e) => e.status === 403,
+        );
+        assert.equal(
+          (await devices.options(cookie, csrf, setup)).kind,
+          "REGISTER",
+        );
+      } finally {
+        c.release();
+      }
+      const {
+        rows: [area, other],
+      } = await db.query("SELECT id FROM communities ORDER BY id");
+      async function resident(id, phone) {
+        const user = (
+          await db.query(
+            "INSERT INTO users(name,phone,status) VALUES('Synthetic',$1,'ACTIVE') RETURNING id",
+            [phone],
+          )
+        ).rows[0].id;
+        await db.query(
+          "INSERT INTO community_memberships(community_id,user_id,resident_type,building,unit,status) VALUES($1,$2,'OWNER','Demo','Demo','APPROVED')",
+          [id, user],
+        );
+        const token = randomBytes(32).toString("hex");
+        const csrf = randomUUID();
+        await db.query(
+          "INSERT INTO sessions(user_id,community_id,token_hash,csrf_token,auth_method,expires_at) VALUES($1,$2,$3,$4,'PASSWORD',now()+interval '1 hour')",
+          [user, id, digest(token), csrf],
+        );
+        return { user, csrf, cookie: "pio_session=" + token };
+      }
+      const seller = await resident(area.id, "+12025550101"),
+        outsider = await resident(other.id, "+12025550102");
+      const cat = (
+        await db.query(
+          "INSERT INTO categories(community_id,name,normalized_name,status,suggested_by) VALUES($1,'Demo','demo','ACTIVE',$2) RETURNING id",
+          [area.id, seller.user],
+        )
+      ).rows[0].id;
+      const photo = await readFile(
+        new URL("../fixtures/uploads/listing/item-photo.webp", import.meta.url),
+        "base64",
+      );
+      const command = {
+        operation: "submit",
+        communityId: area.id,
+        title: "Lamp",
+        description: "Synthetic",
+        condition: "Good",
+        categoryId: cat,
+        priceType: "FREE",
+        amount: "0",
+        media: [
+          { kind: "image", data: photo },
+          { kind: "image", data: photo },
+        ],
+      };
+      const platform = new LoginService(registration);
+      const platformSession = await platform.login(
+        { phone: "test.owner", password: fixturePassword },
+        "test",
+      );
+      const platformCookie = "pio_session=" + platformSession.token;
+      const { csrf: platformCsrf } = await new StaffPasskeys(registration).info(
+        platformCookie,
+      );
+      await db.query(
+        "INSERT INTO user_role_assignments(user_id,community_id,role_code) SELECT id,$1,'COMMUNITY_ADMIN' FROM users WHERE login_name='test.owner'",
+        [area.id],
+      );
+      const key = randomUUID();
+      await assert.rejects(
+        ops.execute(seller.cookie, seller.csrf, key, {
+          ...command,
+          media: [command.media[0], { kind: "image", data: "ZmFrZQ==" }],
+        }),
+        (e) => e.status === 400,
+      );
+      assert.equal((await db.query("SELECT FROM listings")).rowCount, 0);
+      const first = await ops.execute(seller.cookie, seller.csrf, key, command);
+      assert.deepEqual(
+        await ops.execute(seller.cookie, seller.csrf, key, command),
+        first,
+      );
+      await assert.rejects(
+        ops.execute(seller.cookie, seller.csrf, key, {
+          ...command,
+          title: "Changed",
+        }),
+        (e) => e.status === 409,
+      );
+      const media = (
+        await db.query("SELECT id FROM listing_media ORDER BY position")
+      ).rows;
+      assert.equal(media.length, 2);
+      await assert.rejects(
+        ops.media(seller.cookie, media[0].id),
+        (e) => e.status === 403,
+      );
+      await db.query("UPDATE listings SET status='PUBLISHED' WHERE id=$1", [
+        first.id,
+      ]);
+      assert.equal(
+        (
+          await ops.catalog(seller.cookie, {
+            community: area.id,
+            q: "lamp",
+            price: "FREE",
+            sort: "low",
+          })
+        ).total,
+        1,
+      );
+      assert.equal(
+        (
+          await ops.catalog(seller.cookie, {
+            community: area.id,
+            condition: "Fair",
+          })
+        ).total,
+        0,
+      );
+      await assert.rejects(
+        ops.catalog(outsider.cookie, { community: area.id }),
+        (e) => e.status === 403,
+      );
+      assert.ok((await ops.media(seller.cookie, media[0].id)).bytes.length > 0);
+      await assert.rejects(
+        ops.media(outsider.cookie, media[0].id),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        ops.execute(outsider.cookie, outsider.csrf, randomUUID(), {
+          operation: "grant",
+          communityId: other.id,
+          memberId: randomUUID(),
+        }),
+        (e) => e.status === 403,
+      );
+
+      const draft = await ops.execute(
+        seller.cookie,
+        seller.csrf,
+        randomUUID(),
+        { ...command, draft: true, title: "Free desk" },
+      );
+      assert.equal(
+        (await ops.catalog(seller.cookie, { community: area.id, q: "desk" }))
+          .total,
+        0,
+      );
+      await assert.rejects(
+        ops.execute(outsider.cookie, outsider.csrf, randomUUID(), {
+          operation: "submit-draft",
+          communityId: area.id,
+          id: draft.id,
+          version: 1,
+        }),
+        (e) => e.status === 403,
+      );
+      const settings = {
+        operation: "community-settings",
+        communityId: area.id,
+        id: area.id,
+        version: 1,
+        postApproval: "HYBRID",
+        category: cat,
+        limit: "50",
+      };
+      await ops.execute(platformCookie, platformCsrf, randomUUID(), settings);
+      await assert.rejects(
+        ops.execute(platformCookie, platformCsrf, randomUUID(), settings),
+        (e) => e.status === 409,
+      );
+      await ops.execute(seller.cookie, seller.csrf, randomUUID(), {
+        operation: "submit-draft",
+        communityId: area.id,
+        id: draft.id,
+        version: 1,
+      });
+      assert.equal(
+        (
+          await ops.catalog(seller.cookie, {
+            community: area.id,
+            q: "desk",
+            min: "0",
+            max: "50",
+          })
+        ).total,
+        1,
+      );
+      assert.equal(
+        (
+          await ops.catalog(seller.cookie, {
+            community: area.id,
+            q: "desk",
+            min: "1",
+          })
+        ).total,
+        0,
+      );
+      const pending = await ops.execute(
+        seller.cookie,
+        seller.csrf,
+        randomUUID(),
+        { ...command, title: "Paid desk", priceType: "FIXED", amount: "70" },
+      );
+      assert.equal(
+        (
+          await ops.catalog(seller.cookie, {
+            community: area.id,
+            q: "paid desk",
+          })
+        ).total,
+        0,
+      );
+      await ops.execute(platformCookie, platformCsrf, randomUUID(), {
+        operation: "reject-post",
+        communityId: area.id,
+        id: pending.id,
+        version: 1,
+        reason: "Synthetic review",
+      });
+      assert.ok(
+        (await ops.view(seller.cookie, "resident")).mine.some(
+          (p) => p.id === pending.id && p.status === "REJECTED",
+        ),
+      );
+      await ops.execute(seller.cookie, seller.csrf, randomUUID(), {
+        operation: "retire-post",
+        communityId: area.id,
+        id: draft.id,
+        version: 1,
+        action: "WITHDRAWN",
+      });
+      assert.equal(
+        (await ops.catalog(seller.cookie, { community: area.id, q: "desk" }))
+          .total,
+        0,
+      );
+      const buyer = await resident(area.id, "+12025550103"),
+        otherBuyer = await resident(area.id, "+12025550104");
+      const execute = (actor, command) =>
+        ops.execute(actor.cookie, actor.csrf, randomUUID(), {
+          communityId: area.id,
+          ...command,
+        });
+      const minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
+      const listed = await execute(seller, {
+        ...command,
+        title: "Negotiable chair",
+        priceType: "NEGOTIABLE",
+        amount: "40",
+        availableFrom: minutes(60),
+        availableUntil: minutes(360),
+        collectBy: minutes(420),
+      });
+      const thread = await execute(buyer, {
+        operation: "start-chat",
+        listingId: listed.id,
+      });
+      const otherThread = await execute(otherBuyer, {
+        operation: "start-chat",
+        listingId: listed.id,
+      });
+      const deal = (actor, operation, fields = {}) =>
+        execute(actor, { conversationId: thread.id, operation, ...fields });
+      await deal(buyer, "send-message", { body: "Synthetic check" });
+      assert.deepEqual(
+        (await ops.conversations(otherBuyer.cookie)).messages,
+        [],
+      );
+      await assert.rejects(
+        deal(otherBuyer, "send-message", { body: "Outside thread" }),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        execute(outsider, { operation: "start-chat", listingId: listed.id }),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        deal(buyer, "propose-appointment", {
+          kind: "INSPECTION",
+          startsAt: minutes(10),
+          endsAt: minutes(20),
+        }),
+        (e) => e.status === 409,
+      );
+      await deal(buyer, "propose-appointment", {
+        kind: "INSPECTION",
+        startsAt: minutes(120),
+        endsAt: minutes(150),
+      });
+      const appointment = (await ops.conversations(seller.cookie))
+        .appointments[0];
+      await assert.rejects(
+        deal(buyer, "respond-appointment", {
+          id: appointment.id,
+          decision: "ACCEPT",
+        }),
+        (e) => e.status === 409,
+      );
+      await deal(seller, "respond-appointment", {
+        id: appointment.id,
+        decision: "ACCEPT",
+      });
+      await assert.rejects(
+        execute(otherBuyer, {
+          operation: "propose-appointment",
+          conversationId: otherThread.id,
+          kind: "INSPECTION",
+          startsAt: minutes(130),
+          endsAt: minutes(170),
+        }),
+        (e) => e.status === 409,
+      );
+      await assert.rejects(
+        deal(buyer, "request-reservation", { amount: "35.99", agree: true }),
+        (e) => e.status === 409,
+      );
+      await deal(buyer, "request-reservation", { amount: "36", agree: true });
+      await execute(otherBuyer, {
+        operation: "request-reservation",
+        conversationId: otherThread.id,
+        amount: "44",
+        agree: true,
+      });
+      const reservations = (await ops.conversations(seller.cookie))
+        .reservations;
+      const attempts = await Promise.allSettled(
+        reservations.map((r) =>
+          execute(seller, {
+            operation: "respond-reservation",
+            id: r.id,
+            conversationId: r.conversation_id,
+            decision: "ACCEPT",
+          }),
+        ),
+      );
+      assert.equal(attempts.filter((x) => x.status === "fulfilled").length, 1);
+      assert.equal(
+        (
+          await ops.catalog(buyer.cookie, {
+            community: area.id,
+            q: "Negotiable chair",
+          })
+        ).items[0].reserved,
+        true,
+      );
+      const avatar = {
+        operation: "avatar",
+        communityId: area.id,
+        version: 1,
+        photo,
+      };
+      await ops.execute(seller.cookie, seller.csrf, randomUUID(), avatar);
+      await assert.rejects(
+        ops.execute(seller.cookie, seller.csrf, randomUUID(), avatar),
+        (e) => e.status === 409,
+      );
+      await db.query(
+        "UPDATE community_memberships SET status='SUSPENDED' WHERE user_id=$1",
+        [seller.user],
+      );
+      await assert.rejects(
+        ops.media(seller.cookie, media[0].id),
+        (e) => e.status === 403,
+      );
+    } finally {
+      await registration.onModuleDestroy();
+    }
+  } finally {
+    await owner.query("DROP DATABASE IF EXISTS " + database);
+    await owner.end();
+  }
+});

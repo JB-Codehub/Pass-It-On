@@ -1,0 +1,42 @@
+import { z } from "zod";
+const scope = z.object({ communityId: z.uuid() });
+const thread = scope.extend({ conversationId: z.uuid() });
+const response = thread.extend({
+  id: z.uuid(),
+  decision: z.enum(["ACCEPT", "DECLINE", "CANCEL"]),
+});
+export const coordination = [
+  scope
+    .extend({ operation: z.literal("start-chat"), listingId: z.uuid() })
+    .strict(),
+  thread
+    .extend({
+      operation: z.literal("send-message"),
+      body: z.string().trim().min(1).max(2000),
+    })
+    .strict(),
+  thread
+    .extend({
+      operation: z.literal("propose-appointment"),
+      kind: z.enum(["INSPECTION", "PICKUP"]),
+      startsAt: z.iso.datetime(),
+      endsAt: z.iso.datetime(),
+    })
+    .strict(),
+  response.extend({ operation: z.literal("respond-appointment") }).strict(),
+  thread
+    .extend({
+      operation: z.literal("request-reservation"),
+      amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
+      agree: z.literal(true),
+    })
+    .strict(),
+  response.extend({ operation: z.literal("respond-reservation") }).strict(),
+] as const;
+export type Coordination = z.infer<(typeof coordination)[number]>;
+export const isCoordination = (value: {
+  operation: string;
+}): value is Coordination =>
+  coordination.some(
+    (schema) => schema.shape.operation.value === value.operation,
+  );

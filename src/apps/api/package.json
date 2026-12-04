@@ -1,0 +1,23 @@
+{
+  "name": "@pio/api",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "dev": "tsc -p . && node --env-file-if-exists=../../../.env dist/main.js"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "@simplewebauthn/server": "13",
+    "pg": "8",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7",
+    "sharp": "0.35.6",
+    "zod": "4"
+  },
+  "devDependencies": {
+    "@types/pg": "8"
+  }
+}

@@ -1,0 +1,132 @@
+[
+  {
+    "title": "Olive green sofa",
+    "description": "Illustrative demo listing: Olive green sofa. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 250,
+    "currency": "AED",
+    "photo": "/assets/listings/olive-sofa.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Laptop",
+    "description": "Illustrative demo listing: Laptop. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 850,
+    "currency": "AED",
+    "photo": "/assets/listings/laptop.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Front-loading washing machine",
+    "description": "Illustrative demo listing: Front-loading washing machine. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 650,
+    "currency": "AED",
+    "photo": "/assets/listings/washing-machine.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "City bicycle",
+    "description": "Illustrative demo listing: City bicycle. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 220,
+    "currency": "AED",
+    "photo": "/assets/listings/city-bicycle.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Stack of books",
+    "description": "Illustrative demo listing: Stack of books. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 40,
+    "currency": "AED",
+    "photo": "/assets/listings/book-stack.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Round wooden coffee table",
+    "description": "Illustrative demo listing: Round wooden coffee table. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 120,
+    "currency": "AED",
+    "photo": "/assets/listings/coffee-table.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Ceramic table lamp",
+    "description": "Illustrative demo listing: Ceramic table lamp. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 45,
+    "currency": "AED",
+    "photo": "/assets/listings/table-lamp.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Indoor potted plant",
+    "description": "Illustrative demo listing: Indoor potted plant. Replace with resident-provided description.",
+    "priceType": "FREE",
+    "priceAmount": 0,
+    "currency": "AED",
+    "photo": "/assets/listings/indoor-plant.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Wooden toys",
+    "description": "Illustrative demo listing: Wooden toys. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 35,
+    "currency": "AED",
+    "photo": "/assets/listings/wooden-toys.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Black headphones",
+    "description": "Illustrative demo listing: Black headphones. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 90,
+    "currency": "AED",
+    "photo": "/assets/listings/headphones.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Wooden dining chair",
+    "description": "Illustrative demo listing: Wooden dining chair. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 80,
+    "currency": "AED",
+    "photo": "/assets/listings/dining-chair.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "White microwave",
+    "description": "Illustrative demo listing: White microwave. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 150,
+    "currency": "AED",
+    "photo": "/assets/listings/microwave.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  },
+  {
+    "title": "Wooden lounge chair",
+    "description": "Illustrative demo listing: Wooden lounge chair. Replace with resident-provided description.",
+    "priceType": "NEGOTIABLE",
+    "priceAmount": 180,
+    "currency": "AED",
+    "photo": "/assets/listings/lounge-chair.webp",
+    "isDemo": true,
+    "categorySuggestion": null
+  }
+]

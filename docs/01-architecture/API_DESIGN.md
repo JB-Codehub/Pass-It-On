@@ -1,0 +1,44 @@
+# API v1 contract
+All routes under `/api/v1`. Server session cookie; origin and CSRF protection for authenticated mutations; authenticated scope derived from resource/session. JSON body; `version` for edits/status where supported; target idempotency key for create commands; error {code,message,fieldErrors?,requestId?}. Starter uses 200 responses for successful operations; target 201 on create may be decided. Lists must eventually paginate; starter bounded list only. No credentials/PII in logs.
+
+| Method | Route | Body / query | Actor |
+|---|---|---|---|
+| POST | /auth/register | token,name,phone,password,confirmPassword,residentType,building,unit (resident only) | invited |
+| POST | /auth/login | phone,password | guest |
+| GET | /auth/me | none | authenticated |
+| POST | /auth/logout | none | authenticated |
+| POST | /auth/passkey-register-options | password | authenticated |
+| POST | /auth/passkey-register-verify | challengeId,response,label | authenticated |
+| POST | /auth/passkey-options | phone | guest |
+| POST | /auth/passkey-verify | challengeId,response | guest |
+| GET/POST | /communities | create name,slug,city,description | Super Admin |
+| PATCH/DELETE | /communities/{id} | version, edit fields or archive | Super Admin |
+| PATCH | /communities/{id}/status | version,status | Super Admin |
+| GET/POST | /admins | create name,phone,role,communityId | Super Admin |
+| PATCH/DELETE | /admins/{id} | role or revoke | Super Admin |
+| PATCH | /admins/{id}/status | status ACTIVE/SUSPENDED | Super Admin |
+| POST | /invitations | communityId,maxUses | scoped staff |
+| GET | /memberships | communityId | scoped staff |
+| PATCH | /memberships/{id} | status,reason | scoped staff |
+| GET/POST | /categories | communityId,manage; create name | resident/scoped staff |
+| PATCH/DELETE | /categories/{id} | version,name or archive | scoped staff |
+| PATCH | /categories/{id}/status | version,status,reason | scoped staff |
+| GET/POST | /services | communityId,manage; create title,providerName,categoryId,description,priceType,priceAmount | resident read/staff write |
+| PATCH/DELETE | /services/{id} | version, fields or archive | scoped staff |
+| PATCH | /services/{id}/status | version,status | scoped staff |
+| GET/POST | /listings | communityId,manage,mine; create title,description,categoryId,condition,priceType,priceAmount,collectBy,photos | authorized resident/staff |
+| GET/PATCH/DELETE | /listings/{id} | communityId query for GET; version + edit fields for PATCH | owner edits, scoped reads |
+| PATCH | /listings/{id}/submit | version | owner |
+| PATCH | /listings/{id}/withdraw | version | owner |
+| POST | /moderation/{id} | version,decision,reason,verifierId,checklist | scoped staff |
+| GET | /verifiers | communityId | scoped staff |
+| GET | /verifications | communityId,manage | assigned verifier/owner/staff |
+| POST | /verifications/{id}/consent | explicit consent workflow | owner |
+| POST | /verifications/{id}/inspect | results,notes | assigned verifier |
+| POST | /verifications/{id}/approve or /reject | reason where required | scoped staff |
+| GET | /media/{id} | authorized current listing media | scoped actor |
+
+These paths correspond to starter source; request details and production security must be contract-tested. For exact implementation consult code snapshot, not included here.
+
+## Planned endpoints
+`GET/POST /conversations`, `POST /conversations/{id}/messages`, `POST /offers`, `POST /offers/{id}/respond`, `GET/POST /appointments`, `POST /appointments/{id}/respond|reschedule|cancel`, `POST /deals`, `POST /deals/{id}/accept|confirm|cancel|dispute`, `GET /deals`, `POST /services/{id}/enquiries`, `GET/PATCH /enquiries`, `GET/POST /support`, `GET /notifications`, `PATCH /notifications/{id}/read`, `GET/PATCH /profile`, `GET/POST /favorites`, `GET /reports`, `GET /audit`, `GET/POST /guidelines`, `GET/POST /providers`, `GET/POST /broker-intake`, P1 service requests/quotes and updates. Before implementation define DTO schema, allowed states, actor, scope, expected version, idempotency, transaction, events, output projection and negative tests for each.

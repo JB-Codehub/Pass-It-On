@@ -1,0 +1,56 @@
+[
+  {
+    "title": "Maintenance (Demo)",
+    "image": "/assets/services/maintenance.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Cleaning (Demo)",
+    "image": "/assets/services/cleaning.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Moving (Demo)",
+    "image": "/assets/services/moving.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Pest Control (Demo)",
+    "image": "/assets/services/pest-control.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Gardening (Demo)",
+    "image": "/assets/services/gardening.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Packing (Demo)",
+    "image": "/assets/services/packing.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Pet Care (Demo)",
+    "image": "/assets/services/pet-care.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Tools (Demo)",
+    "image": "/assets/services/tools.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  },
+  {
+    "title": "Moving And Delivery (Demo)",
+    "image": "/assets/services/moving-and-delivery.webp",
+    "pricingModel": "REQUEST_QUOTE",
+    "isDemo": true
+  }
+]

@@ -1,30 +1,40 @@
 {
-  "name": "Pass-It-On",
-  "version": "0.0.1",
-  "description": "Pass It On - Community Marketplace Platform",
-  "private": "true",
-  "scripts": {
-    "dev:api": "pnpm --filter @pio/api start:dev",
-    "dev:web": "pnpm --filter @pio/web dev",
-    "dev": "pnpm -r --parallel --filter @pio/api --filter @pio/web run dev",
-    "build": "pnpm -r build",
-    "lint": "pnpm -r lint",
-    "test": "pnpm -r --if-present test",
-    "typecheck": "pnpm -r --if-present typecheck"
-  },
+  "name": "pass-it-on",
+  "private": true,
+  "workspaces": [
+    "src/apps/*",
+    "src/packages/*"
+  ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "12.23.0",
-      "onFail": "download"
-    }
+  "scripts": {
+    "dev:web": "npm run dev -w @pio/web",
+    "dev:api": "npm run dev -w @pio/api",
+    "db:local": "node scripts/local-postgres.mjs",
+    "db:migrate": "node --env-file-if-exists=.env src/database/run.mjs migrate",
+    "db:seed": "node --env-file-if-exists=.env src/database/run.mjs seed",
+    "lint": "eslint src/apps/web",
+    "typecheck": "tsc -p src/apps/web --noEmit && tsc -p src/apps/api --noEmit",
+    "build": "npm run build --workspaces --if-present",
+    "test:unit": "node --test src/tests/unit/*.test.mjs",
+    "test:integration": "node --test src/tests/integration/*.test.mjs",
+    "test:bdd": "node scripts/test-portal.mjs",
+    "pretest:unit": "npm run build -w @pio/api",
+    "pretest:integration": "npm run build -w @pio/api",
+    "db:invite": "node scripts/resident-invite.mjs",
+    "db:admin": "node --env-file-if-exists=.env scripts/seed-admin.mjs"
   },
-  "packageManager": "pnpm@12.23.0",
-  "type": "module"
+  "dependencies": {
+    "pg": "^8"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^12",
+    "@types/node": "^24",
+    "embedded-postgres": "19.0.0-beta.20",
+    "eslint": "^9",
+    "eslint-config-next": "^16",
+    "playwright": "^1",
+    "typescript": "^5.9"
+  }
 }

@@ -1,0 +1,559 @@
+import { coordinate, inbox } from "../listings/coordination";
+import {
+  notifications,
+  markNotification,
+  notifyConversation,
+} from "./notifications";
+import { isCoordination } from "../listings/coordination.schema";
+import { browse, catalog } from "../listings/catalog";
+import { passwordStaffEnabled } from "../identity/staff-passkeys";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import type { PoolClient } from "pg";
+import { imageBytes } from "../listings/media";
+import { videoBytes } from "../listings/video";
+import { communityData, changeCommunity } from "./community-data";
+import { z } from "zod";
+import { RegistrationService } from "../identity/registration.service";
+import { digest, sessionHash } from "../identity/login.service";
+import { commands, Command } from "./operations.schema";
+
+interface Actor {
+  id: string;
+  csrf: string;
+  platform: boolean;
+  grants: string[];
+  resident: string | null;
+}
+const deny = () => new ForbiddenException("Access restricted.");
+const conflict = () =>
+  new ConflictException("The record has changed. Refresh and try again.");
+@Injectable()
+export class OperationsService {
+  constructor(private readonly registration: RegistrationService) {}
+  private async transaction<T>(callback: (db: PoolClient) => Promise<T>) {
+    const db = await this.registration.db.connect();
+    try {
+      await db.query("BEGIN");
+      const result = await callback(db);
+      await db.query("COMMIT");
+      return result;
+    } catch (e) {
+      await db.query("ROLLBACK");
+      if ((e as { code?: string }).code === "23505")
+        throw new ConflictException("This record already exists.");
+      throw e;
+    } finally {
+      db.release();
+    }
+  }
+  private async actor(db: PoolClient, cookie: string): Promise<Actor> {
+    const {
+      rows: [s],
+    } = await db.query(
+      `SELECT u.id,s.csrf_token,s.auth_method,s.community_id FROM sessions s JOIN users u ON u.id=s.user_id
+ WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND u.status='ACTIVE' FOR SHARE OF s,u`,
+      [sessionHash(cookie)],
+    );
+    if (!s) throw new UnauthorizedException();
+    const roles = await db.query(
+      "SELECT role_code,community_id FROM user_role_assignments WHERE user_id=$1 AND revoked_at IS NULL AND suspended_at IS NULL FOR SHARE",
+      [s.id],
+    );
+    const staff = s.auth_method === "PASSKEY" || passwordStaffEnabled();
+    const memberships = await db.query(
+      "SELECT m.community_id FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.user_id=$1 AND m.community_id=$2 AND m.status='APPROVED' AND c.status='ACTIVE' FOR SHARE OF m,c",
+      [s.id, s.community_id],
+    );
+    return {
+      id: s.id,
+      csrf: s.csrf_token,
+      resident: memberships.rows[0]?.community_id ?? null,
+      platform: staff && roles.rows.some((r) => r.role_code === "SUPER_ADMIN"),
+      grants: staff
+        ? roles.rows
+            .filter((r) => r.role_code === "COMMUNITY_ADMIN")
+            .map((r) => r.community_id)
+        : [],
+    };
+  }
+  async notifications(cookie: string) {
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      if (!actor.resident) throw deny();
+      return notifications(db, actor.resident, actor.id);
+    });
+  }
+  async conversations(cookie: string) {
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      if (!actor.resident) throw deny();
+      return inbox(db, actor.resident, actor.id);
+    });
+  }
+  async view(cookie: string, mode: string, requested?: string) {
+    return this.transaction(async (db) => {
+      const a = await this.actor(db, cookie);
+      const admin = mode === "admin";
+      if (admin ? !a.platform && !a.grants.length : !a.resident) throw deny();
+      const communities = (
+        await db.query(
+          "SELECT id,name,slug,city,encode(cover_photo,'base64') AS cover FROM communities WHERE status='ACTIVE' AND ($1::boolean OR id=ANY($2::uuid[])) ORDER BY name,id",
+          [admin && a.platform, admin ? a.grants : [a.resident]],
+        )
+      ).rows;
+      const scope =
+        requested ??
+        (admin
+          ? communities.find((c) => a.grants.includes(c.id))?.id
+          : a.resident);
+      const profile = (
+        await db.query(
+          "SELECT name,avatar_version AS version,encode(avatar,'base64') AS avatar FROM users WHERE id=$1",
+          [a.id],
+        )
+      ).rows[0];
+      const base = {
+        profile,
+        canPost: a.resident === scope,
+        csrf: a.csrf,
+        platform: a.platform,
+        communities: communities.map((c) => ({
+          ...c,
+          canManage: a.grants.includes(c.id),
+        })),
+        scope: scope ?? null,
+      };
+      if (!scope) return { ...base, members: [], categories: [], items: [] };
+      if (
+        !z.uuid().safeParse(scope).success ||
+        !communities.some((c) => c.id === scope) ||
+        (admin ? !a.grants.includes(scope) : a.resident !== scope)
+      )
+        throw deny();
+      const members = admin
+        ? (
+            await db.query(
+              "SELECT m.id,m.version,u.name,m.building,m.unit,m.status,m.resident_type FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=$1 ORDER BY (m.status='PENDING') DESC,m.created_at DESC LIMIT 100",
+              [scope],
+            )
+          ).rows
+        : [];
+      const categories = (
+        await db.query(
+          "SELECT id,name,status,version FROM categories WHERE community_id=$1 AND (status='ACTIVE' OR (status='PENDING' AND ($2 OR suggested_by=$3))) ORDER BY name",
+          [scope, admin, a.id],
+        )
+      ).rows;
+      const items = (
+        await db.query(
+          `SELECT l.id,l.title,l.description,l.condition,l.price_type,l.price_amount,l.status,l.version,l.available_from,l.available_until,l.collect_by,EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND h.expires_at>now()) AS reserved,cat.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position) FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media
+ FROM listings l JOIN categories cat ON cat.id=l.category_id AND cat.community_id=l.community_id AND cat.status='ACTIVE'
+ JOIN listing_media m ON m.listing_id=l.id AND m.version=l.version AND m.position=0
+ WHERE l.community_id=$1 AND (l.status='PUBLISHED' OR ($2 AND l.status='PENDING_REVIEW'))
+ ORDER BY l.created_at DESC,l.id LIMIT 30`,
+          [scope, admin],
+        )
+      ).rows;
+      return {
+        ...base,
+        members,
+        categories,
+        items,
+        mine:
+          a.resident === scope
+            ? (
+                await db.query(
+                  "SELECT id,title,status,version,price_amount,price_type,moderation_reason,created_at FROM listings WHERE community_id=$1 AND seller_id=$2 ORDER BY created_at DESC,id",
+                  [scope, a.id],
+                )
+              ).rows
+            : [],
+        ...(await communityData(db, scope, admin)),
+      };
+    });
+  }
+  async catalog(cookie: string, query: unknown) {
+    const parsed = browse.safeParse(query);
+    if (!parsed.success)
+      throw new BadRequestException("Invalid marketplace filters.");
+    return this.transaction(async (db) => {
+      const a = await this.actor(db, cookie);
+      if (
+        a.resident !== parsed.data.community &&
+        !a.grants.includes(parsed.data.community)
+      )
+        throw deny();
+      return catalog(db, parsed.data);
+    });
+  }
+  async media(cookie: string, id: string) {
+    if (!z.uuid().safeParse(id).success) throw deny();
+    return this.transaction(async (db) => {
+      const a = await this.actor(db, cookie);
+      const {
+        rows: [file],
+      } = await db.query(
+        `SELECT m.bytes,m.content_type FROM listing_media m JOIN listings l ON l.id=m.listing_id AND l.version=m.version JOIN categories cat ON cat.id=l.category_id AND cat.status='ACTIVE' JOIN communities c ON c.id=l.community_id AND c.status='ACTIVE' WHERE m.id=$1 AND ((l.status='PUBLISHED' AND l.community_id=$2) OR (l.status IN ('PUBLISHED','PENDING_REVIEW') AND l.community_id=ANY($3::uuid[])))`,
+        [id, a.resident, a.grants],
+      );
+      if (!file) throw deny();
+      return file;
+    });
+  }
+  async execute(cookie: string, csrf: string, key: string, body: unknown) {
+    const parsed = commands.safeParse(body);
+    if (!parsed.success || !z.uuid().safeParse(key).success)
+      throw new BadRequestException("Check the fields and try again.");
+    const cmd = parsed.data;
+    return this.transaction(async (db) => {
+      const a = await this.actor(db, cookie);
+      if (!csrf || a.csrf !== csrf) throw deny();
+      const scope =
+        cmd.operation === "avatar"
+          ? "profile"
+          : "communityId" in cmd
+            ? cmd.communityId
+            : "platform";
+      if (cmd.operation === "community") {
+        if (!a.platform) throw deny();
+      } else if (cmd.operation !== "avatar") {
+        const resident =
+          isCoordination(cmd) ||
+          cmd.operation === "read-notification" ||
+          cmd.operation === "notification-settings" ||
+          cmd.operation === "suggest" ||
+          cmd.operation === "submit" ||
+          cmd.operation === "submit-draft" ||
+          cmd.operation === "retire-post";
+        if (
+          (cmd.operation === "grant" || cmd.operation === "invite-admin") &&
+          !a.platform
+        )
+          throw deny();
+        if (resident ? a.resident !== scope : !a.grants.includes(scope))
+          throw deny();
+        const active = await db.query(
+          "SELECT id FROM communities WHERE id=$1 AND status='ACTIVE' " +
+            (cmd.operation === "community-settings"
+              ? "FOR UPDATE"
+              : "FOR SHARE"),
+          [scope],
+        );
+        if (!active.rowCount) throw deny();
+      }
+      await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+        a.id + key,
+      ]);
+      const receipt = [a.id, scope, cmd.operation, key];
+      const signature = digest(JSON.stringify(cmd));
+      const {
+        rows: [prior],
+      } = await db.query(
+        "SELECT request_hash,result FROM command_receipts WHERE actor_id=$1 AND scope=$2 AND operation=$3 AND request_key=$4",
+        receipt,
+      );
+      if (prior) {
+        if (prior.request_hash !== signature) throw conflict();
+        return prior.result;
+      }
+      const id = await this.apply(db, a, cmd);
+      await db.query(
+        "INSERT INTO audit_logs(actor_id,community_id,action,resource_id) VALUES($1,$2,$3,$4)",
+        [
+          a.id,
+          scope === "profile" ? null : scope === "platform" ? id : scope,
+          cmd.operation,
+          id,
+        ],
+      );
+      const result = { id };
+      await db.query("INSERT INTO command_receipts VALUES($1,$2,$3,$4,$5,$6)", [
+        ...receipt,
+        signature,
+        result,
+      ]);
+      return result;
+    });
+  }
+  private async apply(db: PoolClient, a: Actor, cmd: Command): Promise<string> {
+    if (isCoordination(cmd)) {
+      const id = await coordinate(db, a.id, cmd);
+      if (cmd.operation !== "start-chat") {
+        const kind =
+          cmd.operation === "send-message"
+            ? "chat"
+            : cmd.operation.includes("appointment")
+              ? "appointments"
+              : "reservations";
+        await notifyConversation(db, id, a.id, kind);
+      }
+      return id;
+    }
+    switch (cmd.operation) {
+      case "community": {
+        const {
+          rows: [c],
+        } = await db.query(
+          "INSERT INTO communities(name,slug,city,address,location,description,rules,cover_photo,member_approval,post_approval) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+          [
+            cmd.name,
+            cmd.slug,
+            cmd.city,
+            cmd.address,
+            cmd.location,
+            cmd.about,
+            cmd.rules,
+            cmd.cover ? await imageBytes(cmd.cover, 480) : null,
+            cmd.memberApproval,
+            cmd.postApproval,
+          ],
+        );
+        await db.query(
+          "INSERT INTO user_role_assignments(user_id,community_id,role_code,assigned_by) VALUES($1,$2,'COMMUNITY_ADMIN',$1)",
+          [a.id, c.id],
+        );
+        return c.id;
+      }
+      case "community-settings": {
+        if (cmd.id !== cmd.communityId) throw deny();
+        if (
+          cmd.postApproval === "HYBRID" &&
+          !(
+            await db.query(
+              "SELECT FROM categories WHERE id=$1 AND community_id=$2 AND status='ACTIVE' FOR SHARE",
+              [cmd.category, cmd.id],
+            )
+          ).rowCount
+        )
+          throw conflict();
+        const r = await db.query(
+          "UPDATE communities SET address=$3,location=$4,description=$5,rules=$6,cover_photo=COALESCE($7,cover_photo),member_approval=$8,post_approval=$9,auto_category_id=$10,auto_price_limit=$11,version=version+1 WHERE id=$1 AND version=$2 RETURNING id",
+          [
+            cmd.id,
+            cmd.version,
+            cmd.address,
+            cmd.location,
+            cmd.about,
+            cmd.rules,
+            cmd.cover ? await imageBytes(cmd.cover, 480) : null,
+            cmd.memberApproval,
+            cmd.postApproval,
+            cmd.postApproval === "HYBRID" ? cmd.category : null,
+            cmd.postApproval === "HYBRID" ? cmd.limit : null,
+          ],
+        );
+        if (!r.rowCount) throw conflict();
+        return cmd.id;
+      }
+      case "submit-draft": {
+        const r = await db.query(
+          `UPDATE listings l SET status=CASE WHEN cm.post_approval='AUTO' OR
+          (cm.post_approval='HYBRID' AND cm.auto_category_id=l.category_id AND l.price_amount<=cm.auto_price_limit)
+          THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END
+          FROM communities cm,categories c WHERE l.id=$1 AND l.community_id=$2 AND l.seller_id=$3
+          AND l.version=$4 AND l.status='DRAFT' AND cm.id=l.community_id AND c.id=l.category_id AND c.status='ACTIVE'`,
+          [cmd.id, cmd.communityId, a.id, cmd.version],
+        );
+        if (!r.rowCount) throw conflict();
+        return cmd.id;
+      }
+      case "invite":
+        return (
+          await db.query(
+            "INSERT INTO invitations(community_id,kind,token_hash,expires_at,created_by,max_uses) VALUES($1,'RESIDENT',$2,now()+$5::int*interval '1 day',$3,$4) RETURNING id",
+            [cmd.communityId, cmd.tokenHash, a.id, cmd.maxUses, cmd.expiryDays],
+          )
+        ).rows[0].id;
+      case "revoke-invite": {
+        const result = await db.query(
+          "UPDATE invitations SET revoked_at=now() WHERE community_id=$1 AND id=$2 AND kind='RESIDENT' AND revoked_at IS NULL",
+          [cmd.communityId, cmd.id],
+        );
+        if (!result.rowCount) throw conflict();
+        return cmd.id;
+      }
+      case "invite-admin": {
+        const {
+          rows: [target],
+        } = await db.query(
+          "INSERT INTO users(name,phone,status) VALUES($1,$2,'INVITED') ON CONFLICT(phone) DO NOTHING RETURNING id",
+          [cmd.name, cmd.phone],
+        );
+        if (!target) throw conflict();
+        return (
+          await db.query(
+            "INSERT INTO invitations(user_id,community_id,kind,token_hash,expires_at,created_by) VALUES($1,$2,'STAFF',$3,now()+interval '1 day',$4) RETURNING id",
+            [target.id, cmd.communityId, cmd.tokenHash, a.id],
+          )
+        ).rows[0].id;
+      }
+      case "approve-member": {
+        const r = await db.query(
+          "UPDATE community_memberships SET status='APPROVED',version=version+1 WHERE id=$1 AND community_id=$2 AND version=$3 AND status='PENDING'",
+          [cmd.id, cmd.communityId, cmd.version],
+        );
+        if (!r.rowCount) throw conflict();
+        return cmd.id;
+      }
+      case "suggest":
+        return (
+          await db.query(
+            "INSERT INTO categories(community_id,name,normalized_name,suggested_by) VALUES($1,$2,$3,$4) RETURNING id",
+            [
+              cmd.communityId,
+              cmd.name,
+              cmd.name
+                .normalize("NFKC")
+                .trim()
+                .replace(/\s+/g, " ")
+                .toLowerCase(),
+              a.id,
+            ],
+          )
+        ).rows[0].id;
+      case "approve-category": {
+        const r = await db.query(
+          "UPDATE categories SET status='ACTIVE',version=version+1,reviewed_by=$4 WHERE id=$1 AND community_id=$2 AND version=$3 AND status='PENDING'",
+          [cmd.id, cmd.communityId, cmd.version, a.id],
+        );
+        if (!r.rowCount) throw conflict();
+        return cmd.id;
+      }
+      case "announcement-status":
+      case "service-status":
+      case "announce":
+      case "grant":
+      case "offer":
+      case "provider":
+        return changeCommunity(db, a.id, cmd);
+      case "read-notification": {
+        await markNotification(db, cmd.communityId, a.id, cmd.id, cmd.kind);
+        return cmd.id;
+      }
+      case "notification-settings": {
+        await db.query(
+          "INSERT INTO notification_preferences(user_id,announcements,chat,appointments,reservations) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id) DO UPDATE SET announcements=excluded.announcements,chat=excluded.chat,appointments=excluded.appointments,reservations=excluded.reservations",
+          [
+            a.id,
+            cmd.announcements,
+            cmd.chat,
+            cmd.appointments,
+            cmd.reservations,
+          ],
+        );
+        return a.id;
+      }
+      case "avatar": {
+        const result = await db.query(
+          "UPDATE users SET avatar=$1,avatar_version=avatar_version+1 WHERE id=$2 AND avatar_version=$3",
+          [await imageBytes(cmd.photo, 180), a.id, cmd.version],
+        );
+        if (!result.rowCount) throw conflict();
+        return a.id;
+      }
+      case "submit": {
+        const cat = await db.query(
+          "SELECT id FROM categories WHERE id=$1 AND community_id=$2 AND status='ACTIVE' FOR SHARE",
+          [cmd.categoryId, cmd.communityId],
+        );
+        if (!cat.rowCount) throw conflict();
+        const files = cmd.media ?? [{ kind: "image", data: cmd.photo! }];
+        const {
+          rows: [item],
+        } = await db.query(
+          `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by)
+ SELECT $1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN 'DRAFT'
+  WHEN post_approval='AUTO' OR (post_approval='HYBRID' AND auto_category_id=$3::uuid AND $8::numeric<=auto_price_limit)
+  THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END,$10,$11,$12 FROM communities WHERE id=$1 RETURNING *`,
+          [
+            cmd.communityId,
+            a.id,
+            cmd.categoryId,
+            cmd.title,
+            cmd.description,
+            cmd.condition,
+            cmd.priceType,
+            cmd.amount,
+            cmd.draft ?? false,
+            cmd.availableFrom ?? null,
+            cmd.availableUntil ?? null,
+            cmd.collectBy ?? null,
+          ],
+        );
+        await db.query(
+          "INSERT INTO listing_revisions(listing_id,version,snapshot) VALUES($1,1,$2)",
+          [item.id, item],
+        );
+        for (const [position, file] of files.entries()) {
+          const video = file.kind === "video";
+          const bytes = video
+            ? await videoBytes(file.data)
+            : await imageBytes(file.data);
+          await db.query(
+            "INSERT INTO listing_media(listing_id,version,bytes,content_type,position) VALUES($1,1,$2,$3,$4)",
+            [item.id, bytes, video ? "video/mp4" : "image/webp", position],
+          );
+        }
+        return item.id;
+      }
+      case "retire-post": {
+        await db.query(
+          "SELECT FROM listings WHERE id=$1 AND community_id=$2 AND seller_id=$3 FOR UPDATE",
+          [cmd.id, cmd.communityId, a.id],
+        );
+        if (
+          (
+            await db.query(
+              "SELECT FROM listing_reservations WHERE listing_id=$1 AND status='ACTIVE' AND expires_at>clock_timestamp()",
+              [cmd.id],
+            )
+          ).rowCount
+        )
+          throw conflict();
+        const from =
+          cmd.action === "ARCHIVED"
+            ? ["DRAFT", "WITHDRAWN", "REJECTED"]
+            : ["PENDING_REVIEW", "PUBLISHED"];
+        const r = await db.query(
+          "UPDATE listings SET status=$5 WHERE id=$1 AND community_id=$2 AND seller_id=$3 AND version=$4 AND status=ANY($6::text[])",
+          [cmd.id, cmd.communityId, a.id, cmd.version, cmd.action, from],
+        );
+        if (!r.rowCount) throw conflict();
+        return cmd.id;
+      }
+      case "reject-post": {
+        const r = await db.query(
+          "UPDATE listings SET status='REJECTED',moderation_reason=$4 WHERE id=$1 AND community_id=$2 AND version=$3 AND status='PENDING_REVIEW'",
+          [cmd.id, cmd.communityId, cmd.version, cmd.reason],
+        );
+        if (!r.rowCount) throw conflict();
+        await db.query(
+          "INSERT INTO moderation_decisions(listing_id,version,actor_id,decision,reason) VALUES($1,$2,$3,'REJECT',$4)",
+          [cmd.id, cmd.version, a.id, cmd.reason],
+        );
+        return cmd.id;
+      }
+      case "publish": {
+        const r = await db.query(
+          `UPDATE listings l SET status='PUBLISHED' FROM categories c
+ WHERE l.id=$1 AND l.community_id=$2 AND l.version=$3 AND l.status='PENDING_REVIEW' AND c.id=l.category_id AND c.status='ACTIVE'
+ AND EXISTS(SELECT FROM listing_media m WHERE m.listing_id=l.id AND m.version=l.version)
+ AND EXISTS(SELECT FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=l.community_id AND m.user_id=l.seller_id AND m.status='APPROVED' AND u.status='ACTIVE')`,
+          [cmd.id, cmd.communityId, cmd.version],
+        );
+        if (!r.rowCount) throw conflict();
+        await db.query(
+          "INSERT INTO moderation_decisions(listing_id,version,actor_id,decision) VALUES($1,$2,$3,'APPROVE')",
+          [cmd.id, cmd.version, a.id],
+        );
+        return cmd.id;
+      }
+    }
+  }
+}

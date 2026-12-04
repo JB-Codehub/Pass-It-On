@@ -1,0 +1,478 @@
+import { Given, When, Then, After } from "@cucumber/cucumber";
+import assert from "node:assert/strict";
+import { randomBytes, randomInt } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import ffmpeg from "@ffmpeg-installer/ffmpeg";
+import { readFile, mkdir } from "node:fs/promises";
+const photo = "src/tests/fixtures/uploads/listing/item-photo.webp";
+const other = "src/tests/fixtures/uploads/listing/item-photo.jpg";
+async function resident(world, name, href) {
+  const context = await world.context
+    .browser()
+    .newContext({ baseURL: process.env.PIO_WEB_URL });
+  world.extra ??= [];
+  world.extra.push(context);
+  const page = await context.newPage();
+  await page.goto(href);
+  const pass = randomBytes(20).toString("hex");
+  for (const [key, value] of Object.entries({
+    name,
+    phone: "+1202" + String(randomInt(1000000, 9999999)),
+    password: pass,
+    confirmPassword: pass,
+    building: "Test",
+    unit: "Synthetic",
+  }))
+    await page.locator('input[name="' + key + '"]').fill(value);
+  await page.locator('select[name="residentType"]').selectOption("OWNER");
+  await page.getByRole("button", { name: "Request membership" }).click();
+  await page.waitForURL("**/pending");
+  await world.page.reload();
+  await world.page
+    .locator("li")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click();
+  await world.page
+    .locator("li")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Approve", exact: true })
+    .waitFor({ state: "hidden" });
+  await page.goto("/marketplace");
+  await page
+    .getByRole("heading", { name: "Marketplace", exact: true })
+    .waitFor();
+  return page;
+}
+After(async function () {
+  for (const c of this.extra ?? []) await c.close();
+});
+Given(
+  "two registered and approved residents of this community",
+  async function () {
+    const link = this.page.getByRole("link", {
+      name: "Open resident invitation",
+    });
+    this.seller = await resident(
+      this,
+      "Synthetic Seller",
+      await link.getAttribute("href"),
+    );
+    await this.page.getByRole("button", { name: "Invite resident" }).click();
+    this.buyer = await resident(
+      this,
+      "Synthetic Neighbour",
+      await link.getAttribute("href"),
+    );
+  },
+);
+When("the seller suggests a category and staff approves it", async function () {
+  await this.seller.getByRole("button", { name: "Post & Sell" }).click();
+  await this.seller.getByRole("button", { name: "Add post" }).click();
+  await this.seller.getByRole("button", { name: "Search categories" }).click();
+  await this.seller.getByLabel("Find category").fill("Household exchanges");
+  await this.seller
+    .getByRole("button", { name: "Add category request" })
+    .click();
+  await this.seller
+    .getByRole("status")
+    .filter({ hasText: "Category sent" })
+    .waitFor();
+  await this.page.reload();
+  await this.page
+    .locator("li")
+    .filter({ hasText: "Household exchanges" })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click();
+  await this.page
+    .locator("li")
+    .filter({ hasText: "Household exchanges" })
+    .waitFor({ state: "hidden" });
+  await this.seller.reload();
+  await this.seller.getByRole("button", { name: "Post & Sell" }).click();
+  await this.seller.getByRole("button", { name: "Add post" }).click();
+});
+When(
+  "the seller drops listing photos and a video and submits for review",
+  async function () {
+    const clip = execFileSync(
+      ffmpeg.path,
+      [
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=green:s=160x120:d=1",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "frag_keyframe+empty_moov",
+        "-f",
+        "mp4",
+        "pipe:1",
+      ],
+      { windowsHide: true },
+    );
+    const fixture = [
+      {
+        name: "Cover.webp",
+        type: "image/webp",
+        data: await readFile(photo, "base64"),
+      },
+      {
+        name: "Side.jpg",
+        type: "image/jpeg",
+        data: await readFile(other, "base64"),
+      },
+      { name: "Demo.mp4", type: "video/mp4", data: clip.toString("base64") },
+    ];
+    await this.seller
+      .getByRole("button", { name: "Choose photos or video" })
+      .evaluate((zone, files) => {
+        const dataTransfer = new DataTransfer();
+        for (const f of files) {
+          dataTransfer.items.add(
+            new File(
+              [Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))],
+              f.name,
+              { type: f.type },
+            ),
+          );
+        }
+        zone.dispatchEvent(
+          new DragEvent("drop", { bubbles: true, dataTransfer }),
+        );
+      }, fixture);
+    await this.seller.getByLabel("Item title").fill("Demo reading lamp");
+    await this.seller
+      .getByLabel("Description", { exact: true })
+      .fill("Adjustable reading lamp for collection.");
+    await this.seller
+      .getByRole("button", { name: "Household exchanges" })
+      .click();
+    await mkdir("reports/portal", { recursive: true });
+    await this.seller.screenshot({ path: "reports/portal/composer.png" });
+    await this.seller.getByRole("button", { name: "Save draft" }).click();
+    await this.seller.getByRole("heading", { name: "My posts" }).waitFor();
+    await this.seller.getByRole("button", { name: "Submit draft" }).click();
+    await this.seller
+      .getByText("Pending approval", { exact: true })
+      .first()
+      .waitFor();
+  },
+);
+Then(
+  "the neighbour cannot see the listing before publication",
+  async function () {
+    await this.buyer.reload();
+    assert.equal(
+      await this.buyer
+        .getByRole("button", { name: /Demo reading lamp/ })
+        .count(),
+      0,
+    );
+  },
+);
+When("staff reviews the gallery and publishes the listing", async function () {
+  await this.page.reload();
+  await this.page.getByText("Inspect listing", { exact: true }).click();
+  await this.page.getByRole("heading", { name: "Demo reading lamp" }).waitFor();
+  await this.page.getByRole("button", { name: "Publish", exact: true }).click();
+  await this.page
+    .getByRole("button", { name: "Publish", exact: true })
+    .waitFor({ state: "hidden" });
+});
+Then(
+  "the neighbour can browse its photos and play its private video",
+  async function () {
+    await this.buyer.reload();
+    await this.buyer.getByRole("button", { name: /Demo reading lamp/ }).click();
+    await this.buyer
+      .getByRole("heading", { name: "Demo reading lamp" })
+      .waitFor();
+    await this.buyer.getByRole("button", { name: "Next media" }).click();
+    await this.buyer.getByText("2 / 3").waitFor();
+    await this.buyer.getByRole("button", { name: "Next media" }).click();
+    const video = this.buyer.locator("video");
+    this.mediaPath = await video.getAttribute("src");
+    const response = await this.buyer.request.get(this.mediaPath, {
+      headers: { Range: "bytes=0-31" },
+    });
+    assert.equal(response.status(), 206);
+    assert.equal((await response.body()).length, 32);
+    assert.equal(response.headers()["content-type"], "video/mp4");
+    await video.evaluate(async (v) => {
+      v.muted = true;
+      await v.play();
+    });
+    await this.buyer.setViewportSize({ width: 390, height: 844 });
+    await this.buyer.screenshot({ path: "reports/portal/mobile-gallery.png" });
+    assert.ok(
+      await this.buyer.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  },
+);
+Then("a guest cannot access its media", async function () {
+  const guest = await this.context
+    .browser()
+    .newContext({ baseURL: process.env.PIO_WEB_URL });
+  try {
+    assert.equal((await guest.request.get(this.mediaPath)).status(), 401);
+  } finally {
+    await guest.close();
+  }
+});
+When("the seller changes their profile image", async function () {
+  await this.seller
+    .getByLabel("Profile image", { exact: true })
+    .setInputFiles(photo);
+  await this.seller.getByRole("button", { name: "Save photo" }).click();
+  await this.seller
+    .getByRole("button", { name: "Save photo" })
+    .waitFor({ state: "hidden" });
+});
+Then("their new avatar survives a reload", async function () {
+  await this.seller.reload();
+  await this.seller.getByAltText("Profile", { exact: true }).waitFor();
+});
+When(
+  "staff adds a cleared provider, a service offer and an announcement",
+  async function () {
+    const p = this.page;
+    const scope = p.getByLabel("Publishing community");
+    await p.getByRole("button", { name: "Providers", exact: true }).click();
+    await p.getByRole("button", { name: "Add provider", exact: true }).click();
+    assert.equal(
+      await scope.locator("option:checked").textContent(),
+      this.communityName,
+    );
+    await p.getByLabel("Provider name").fill("Synthetic Repairs");
+    await p.getByLabel("Clearance reference").fill("Demo review");
+    await p.getByLabel("Clearance valid until").fill("2035-12-01");
+    await p.getByRole("button", { name: "Add cleared provider" }).click();
+    await p.getByText("Synthetic Repairs", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Services", exact: true }).click();
+    await p.getByRole("button", { name: "Add service", exact: true }).click();
+    await p.getByLabel("Service title").fill("Lamp repair");
+    await p.getByLabel("Service description").fill("Request a repair quote.");
+    await p
+      .getByLabel("Provider", { exact: true })
+      .selectOption({ label: "Synthetic Repairs" });
+    await p
+      .getByLabel("Service category")
+      .selectOption({ label: "Household exchanges" });
+    await p.getByRole("button", { name: "Save draft" }).click();
+    await p.getByText("DRAFT", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Activate", exact: true }).click();
+    await p.getByText("ACTIVE", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Announcements", exact: true }).click();
+    await p
+      .getByRole("button", { name: "Add announcement", exact: true })
+      .click();
+    await p.getByLabel("Announcement title").fill("Repair day");
+    await p
+      .getByLabel("Announcement text")
+      .fill("Residents can bring lamps on Saturday.");
+    await p.getByLabel("Notify approved residents in this community").check();
+    await p.getByRole("button", { name: "Publish announcement" }).click();
+    await p.getByText("Repair day", { exact: true }).waitFor();
+  },
+);
+Then("the neighbour sees the offer and announcement", async function () {
+  const p = this.buyer;
+  await p.reload();
+  await p
+    .getByRole("button", { name: "Offers & services", exact: true })
+    .click();
+  await p.getByRole("heading", { name: "Lamp repair" }).waitFor();
+  await p.getByRole("button", { name: "Notifications", exact: true }).click();
+  const alert = p.locator(".demoRow").filter({ hasText: "Repair day" });
+  await alert.getByText("New", { exact: true }).waitFor();
+  await alert.getByRole("button", { name: "Open", exact: true }).click();
+  await p.getByRole("heading", { name: "Repair day" }).waitFor();
+  await p.getByRole("button", { name: "Notifications", exact: true }).click();
+  await p.getByRole("button", { name: "Unread", exact: true }).click();
+  await p.getByRole("button", { name: "Preferences", exact: true }).click();
+  await p.getByLabel("Community announcements", { exact: true }).uncheck();
+  await p.getByRole("button", { name: "Save preferences" }).click();
+  await p
+    .getByText("In-app alerts", { exact: true })
+    .waitFor({ state: "hidden" });
+});
+Then(
+  "the platform admin can grant scoped administration to the seller",
+  async function () {
+    await this.page.getByRole("button", { name: "Admin", exact: true }).click();
+    await this.page.getByText("Administrators", { exact: true }).click();
+    await this.page
+      .getByLabel("Approved resident")
+      .selectOption({ label: "Synthetic Seller" });
+    await this.page
+      .getByRole("button", { name: "Assign community admin" })
+      .click();
+    await this.page
+      .locator("details")
+      .filter({
+        has: this.page.locator("summary", { hasText: "Administrators" }),
+      })
+      .locator("p")
+      .filter({ hasText: "Synthetic Seller" })
+      .waitFor();
+    await this.seller.goto("/admin");
+    await this.seller.getByRole("heading", { name: "Admin home" }).waitFor();
+  },
+);
+
+Then(
+  "the neighbour can search and filter the approved listing",
+  async function () {
+    const p = this.buyer;
+    await p.reload();
+    const search = p.getByRole("searchbox", { name: "Search marketplace" });
+    await search.fill("unmatched query");
+    await p.getByRole("button", { name: "Search listings" }).click();
+    await p.getByText("No matching items in this community.").waitFor();
+    await search.fill("reading lamp");
+    await p.getByRole("button", { name: "Search listings" }).click();
+    await p.getByLabel("Sort by").selectOption("low");
+    await p.getByRole("button", { name: /Demo reading lamp/ }).waitFor();
+    await p.getByRole("button", { name: "Fair", exact: true }).click();
+    await p.getByText("No matching items in this community.").waitFor();
+  },
+);
+
+When(
+  "I save community settings and generate a scannable short invitation",
+  async function () {
+    const page = this.page;
+    const settings = page.locator("details").filter({
+      has: page.locator("summary", { hasText: "Community settings" }),
+    });
+    await settings.locator("summary").click();
+    await settings
+      .getByLabel("Address", { exact: true })
+      .fill("Synthetic street");
+    await settings
+      .getByLabel("Community rules", { exact: true })
+      .fill("Arrange collection with your neighbour.");
+    await page.getByRole("button", { name: "Save community settings" }).click();
+    await page.getByText("Synthetic street", { exact: true }).waitFor();
+    const invite = page.getByRole("link", { name: "Open resident invitation" });
+    assert.match(
+      await invite.getAttribute("href"),
+      /\/join\/[A-Za-z0-9_-]{22}$/,
+    );
+    await page
+      .getByRole("img", { name: "Resident invitation QR code" })
+      .waitFor();
+  },
+);
+Then(
+  "a new admin can activate their scoped account and sign in",
+  async function () {
+    const admin = this.page;
+    await admin.getByRole("button", { name: "Admin", exact: true }).click();
+    await admin.getByText("Administrators", { exact: true }).click();
+    const name = "Synthetic New Admin";
+    const phone = "+1202" + String(randomInt(1000000, 9999999));
+    const password = randomBytes(20).toString("hex");
+    await admin.getByLabel("Full name").fill(name);
+    await admin.getByLabel("Phone with country code").fill(phone);
+    await admin
+      .getByRole("button", { name: "Create admin invitation" })
+      .click();
+    const invite = admin.getByRole("link", {
+      name: "Open admin activation link",
+    });
+    await invite.waitFor();
+    const context = await this.context
+      .browser()
+      .newContext({ baseURL: process.env.PIO_WEB_URL });
+    this.extra ??= [];
+    this.extra.push(context);
+    const activate = await context.newPage();
+    await activate.goto(await invite.getAttribute("href"));
+    await activate.getByLabel("Phone number with country code").fill(phone);
+    await activate
+      .getByLabel("Password (12 or more characters)", { exact: true })
+      .fill(password);
+    await activate
+      .getByLabel("Confirm password", { exact: true })
+      .fill(password);
+    await activate.getByRole("button", { name: "Activate account" }).click();
+    await activate.waitForURL("**/login");
+    await activate.getByLabel("Phone number").fill(phone);
+    await activate.getByLabel("Password", { exact: true }).fill(password);
+    await activate.getByRole("button", { name: "Sign in" }).click();
+    await activate.getByRole("heading", { name: "Admin home" }).waitFor();
+    await activate
+      .getByRole("button", { name: "Community", exact: true })
+      .click();
+    await activate
+      .getByRole("heading", { name: this.communityName, exact: true })
+      .waitFor();
+    await activate.getByRole("button", { name: "Admin", exact: true }).click();
+    assert.equal(
+      await activate
+        .getByRole("button", { name: "Create admin invitation" })
+        .count(),
+      0,
+    );
+  },
+);
+
+When(
+  "the buyer messages the seller and proposes an inspection",
+  async function () {
+    const buy = this.buyer;
+    await buy.setViewportSize({ width: 1280, height: 900 });
+    await buy.getByRole("button", { name: "Chat with seller" }).click();
+    await buy
+      .getByLabel("Message", { exact: true })
+      .fill("Is tomorrow suitable for inspection?");
+    await buy.getByRole("button", { name: "Send message" }).click();
+    await buy
+      .getByText("Is tomorrow suitable for inspection?", { exact: true })
+      .waitFor();
+    await buy.getByRole("button", { name: "Appointment", exact: true }).click();
+    function localTime(offsetMinutes) {
+      const at = new Date(Date.now() + offsetMinutes * 60000);
+      at.setMinutes(at.getMinutes() - at.getTimezoneOffset());
+      return at.toISOString().slice(0, 16);
+    }
+    await buy.getByLabel("Start time").fill(localTime(120));
+    await buy.getByLabel("End time").fill(localTime(150));
+    await buy.getByRole("button", { name: "Propose appointment" }).click();
+    await buy.getByText("PROPOSED", { exact: true }).waitFor();
+    await buy.getByRole("button", { name: "Reservation", exact: true }).click();
+    await buy.getByText("I agree to the amount and collection terms.").click();
+    await buy.getByRole("button", { name: "Request reservation" }).click();
+    await buy.getByText("REQUESTED", { exact: true }).waitFor();
+  },
+);
+Then(
+  "the seller can confirm the appointment and reservation",
+  async function () {
+    const sell = this.seller;
+    await sell.getByRole("button", { name: "Chat", exact: true }).click();
+    await sell
+      .getByText("Is tomorrow suitable for inspection?", { exact: true })
+      .waitFor();
+    await sell
+      .getByRole("button", { name: "Appointment", exact: true })
+      .click();
+    await sell.getByRole("button", { name: "Confirm appointment" }).click();
+    await sell.getByText("CONFIRMED", { exact: true }).waitFor();
+    await sell
+      .getByRole("button", { name: "Reservation", exact: true })
+      .click();
+    await sell.getByRole("button", { name: "Confirm reservation" }).click();
+    await sell.getByText("ACTIVE", { exact: true }).waitFor();
+    await this.buyer.getByText("ACTIVE", { exact: true }).waitFor();
+  },
+);

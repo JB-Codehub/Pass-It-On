@@ -1,0 +1,41 @@
+# Implementation status
+| Slice | Status | Next gate |
+|---|---|---|
+| Core domain validation | 18 unit tests passed | expand edge coverage |
+| Admin/community/service lifecycle | starter source + Gherkin, unverified | DB/browser integration |
+| Password/passkey registration | starter source, unverified | real browser and recovery tests |
+| Category/listing/moderation | starter source + Gherkin, unverified | scoped integration, visual review |
+| Inspection + badge | starter source + Gherkin, partial | consent decline, schedule, evidence, revocation, expiry policy |
+| Chat, appointments, reservations, transactions | planned | implement transactional modules |
+| Support, provider clearance, analytics, PWA | planned | implement and validate |
+| Production | blocked | complete all critical gates |
+
+## Local foundation verification, 2026-12-03
+
+The table above records the separate starter snapshot. In this checkout the core SQL migration ran against local PostgreSQL. Three synthetic communities and five role definitions are present. The seed creates zero categories. A fresh isolated database passed one integration test applying migrations and seeds twice. Two draft-validation unit tests passed. Web lint, both TypeScript checks, and the Next.js and NestJS builds passed.
+
+Three Cucumber scenarios with eight Playwright steps passed. They cover marketplace navigation and the free-item filter, giveaway draft preview and editing, and rendering all five reference pages at 360, 390, 768, 1024, 1440 and 1920 pixels without horizontal overflow. Thirty screenshots were captured. The API health endpoint returned OK. Live registration, access-controlled data, listing persistence, moderation, offline/error behavior and production release gates remain unverified.
+
+## Invited resident registration, local verification
+
+Implemented guest invitation resolution, password registration, pending membership status and the marketplace membership gate. Three unit tests and two isolated PostgreSQL integration tests passed across the current suite. Registration integration covers one remaining invitation use under concurrent submissions, idempotent replay, mismatched retries, duplicate phone rollback, expired invitations, client-supplied scope, suspended community and revoked sessions. Seven Cucumber scenarios and 19 Playwright steps passed, including four registration scenarios. The pending browser received HTTP 403 on the private marketplace. Captured six empty registration form screenshots at the design widths, with synthetic community names. Web lint, TypeScript checks and both builds passed. Staff approval UI, login, passkeys, recovery, approved terms and production security validation remain pending.
+
+## Reorganized workspace and admin entry
+
+The local portal runs from src/apps. The admin login browser scenario signs in with a local seeded administrator, creates a community, and issues a resident invitation. Web lint, both TypeScript checks, both builds, 3 unit tests, 2 isolated PostgreSQL integration tests, and 8 Cucumber scenarios (22 steps) passed. These results cover the local development flow. Production passkey ceremonies, the remaining portal sections, drag-and-drop media workflow, protected video delivery, and production administrator onboarding still require verification.
+
+## Marketplace and admin preview
+
+The live local workspace includes scoped catalog search, sorting, category and condition filters, desktop side navigation, mobile navigation, moderated listing media, community administration, providers, offers and announcements. Nine local login fixtures cover the five staff roles, three resident types and pending membership. Specialist role fixtures sign into their resident memberships. Dedicated verifier and moderator workflows remain pending. The preview has thirteen sample listings. Neon has five migrations and one active production owner. The previous owner was archived and access revoked in the same transaction. Production passkey enrollment and recovery verification remain pending.
+
+## Community and resident-post demo
+
+The local demo includes community cards and cover uploads, scoped settings and counts, approval modes, resident invitations with QR and shorter links, an administrator activation flow, resident status groups, and a post list with draft, submit, publish, reject, withdraw and archive states. Marketplace search supports category, condition, AED range and sorting. Migration 006 was applied to local PostgreSQL. Staff status editing and revocation UI, listing revision editing and verifier workflow, and transaction records remain open.
+
+## Listing coordination and community invitations
+
+Community management and QR settings are accessed from Community. Listing availability, negotiated offer ranges, participant text chat, inspection and pickup proposals, and seller-approved reservation holds use migration 007. Calendar rescheduling, no-show outcomes, attachments, disputes and completed handover remain separate workflows.
+
+## Publishing and notifications
+
+Providers, Services and Announcements each have a community-scoped list and add form. Service CRUD includes draft, activate, deactivate and archive. Announcements include draft, publication window, pinning, optional notice and archive. The in-app notification center records read state and preferences for announcements, chat, appointments and reservations. Push delivery and quiet hours remain planned. Migration 008 supports the demo. The GitHub CI and Vercel demo workflow are documented in the architecture guide.

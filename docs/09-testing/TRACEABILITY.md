@@ -1,0 +1,21 @@
+# Traceability matrix
+| Acceptance ID | Workflow | Evidence | Status |
+|---|---|---|---|
+| AC-COM-001 | Community CRUD/status/archive | ADMIN_LIFECYCLE Gherkin | Not run |
+| AC-ADM-001 | Staff CRUD/status/revoke | ADMIN_LIFECYCLE Gherkin | Not run |
+| AC-SVC-001 | Service CRUD/status/archive | ADMIN_LIFECYCLE Gherkin | Not run |
+| AC-LST-001 | Draft, submit, approve and feed | RESIDENT_LISTING Gherkin | Not run |
+| AC-CAT-001 | User suggests, admin approves | RESIDENT_LISTING Gherkin | Not run |
+| AC-VER-001 | Inspect and award badge | RESIDENT_LISTING Gherkin | Not run |
+| AC-AUTH-003 | Passkey lifecycle | REMAINING_PLANNED Gherkin | Planned |
+| AC-APT-001 | Appointments | REMAINING_PLANNED Gherkin | Planned |
+| AC-TXN-001/002 | Reservations and handover | REMAINING_PLANNED Gherkin | Planned |
+| AC-SVC-002 | Service enquiry | REMAINING_PLANNED Gherkin | Planned |
+| UT-* | Domain validation | EXECUTION_STATUS unit output | 18 passed |
+
+Every individual page/form specifies additional acceptance IDs. Expand traceability to actual executable test IDs before feature approval. Do not mark them passed automatically.
+
+| Registration coverage | Executable evidence |
+|---|---|
+| AC-FRM-001-01/02/03/04 | src/tests/unit/registration.test.mjs and src/tests/integration/registration.test.mjs |
+| AC-UX-02-02/03/04, AC-UX-05-02/04, AC-UX-06-01 and pending access denial | src/tests/features/resident-registration.feature through Playwright |

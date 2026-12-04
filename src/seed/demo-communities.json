@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Garden Heights (Demo)",
+    "coverImage": "/assets/communities/garden-residences.webp",
+    "isDemo": true
+  },
+  {
+    "name": "Palm Courtyard (Demo)",
+    "coverImage": "/assets/communities/apartment-courtyard.webp",
+    "isDemo": true
+  },
+  {
+    "name": "Green Neighbourhood (Demo)",
+    "coverImage": "/assets/communities/community-event.webp",
+    "isDemo": true
+  }
+]

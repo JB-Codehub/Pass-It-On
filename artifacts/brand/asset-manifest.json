@@ -1,0 +1,362 @@
+[
+  {
+    "path": "/assets/listings/olive-sofa.webp",
+    "alt": "Olive green sofa",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/olive-sofa.webp"
+  },
+  {
+    "path": "/assets/listings/laptop.webp",
+    "alt": "Laptop",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/laptop.webp"
+  },
+  {
+    "path": "/assets/listings/washing-machine.webp",
+    "alt": "Front-loading washing machine",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/washing-machine.webp"
+  },
+  {
+    "path": "/assets/listings/city-bicycle.webp",
+    "alt": "City bicycle",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/city-bicycle.webp"
+  },
+  {
+    "path": "/assets/listings/book-stack.webp",
+    "alt": "Stack of books",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/book-stack.webp"
+  },
+  {
+    "path": "/assets/listings/coffee-table.webp",
+    "alt": "Round wooden coffee table",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/coffee-table.webp"
+  },
+  {
+    "path": "/assets/listings/table-lamp.webp",
+    "alt": "Ceramic table lamp",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/table-lamp.webp"
+  },
+  {
+    "path": "/assets/listings/indoor-plant.webp",
+    "alt": "Indoor potted plant",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/indoor-plant.webp"
+  },
+  {
+    "path": "/assets/listings/wooden-toys.webp",
+    "alt": "Wooden toys",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/wooden-toys.webp"
+  },
+  {
+    "path": "/assets/listings/headphones.webp",
+    "alt": "Black headphones",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/headphones.webp"
+  },
+  {
+    "path": "/assets/listings/dining-chair.webp",
+    "alt": "Wooden dining chair",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/dining-chair.webp"
+  },
+  {
+    "path": "/assets/listings/microwave.webp",
+    "alt": "White microwave",
+    "width": 354,
+    "height": 354,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/microwave.webp"
+  },
+  {
+    "path": "/assets/listings/lounge-chair.webp",
+    "alt": "Wooden lounge chair with olive cushion",
+    "width": 1448,
+    "height": 1086,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/listings/thumbnails/lounge-chair.webp"
+  },
+  {
+    "path": "/assets/banners/community-sharing.webp",
+    "alt": "Illustrative community sharing event in Dubai",
+    "width": 1600,
+    "height": 900,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/admin/admin-workspace.webp",
+    "alt": "Community administrator at a laptop",
+    "width": 1600,
+    "height": 900,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/services/moving-and-delivery.webp",
+    "alt": "Illustrative moving service handover",
+    "width": 1600,
+    "height": 900,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/moving-and-delivery.webp"
+  },
+  {
+    "path": "/assets/communities/community-event.webp",
+    "alt": "Neighbourhood sharing event",
+    "width": 1600,
+    "height": 900,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/community-event.webp"
+  },
+  {
+    "path": "/assets/communities/garden-residences.webp",
+    "alt": "Residential buildings and landscaped garden",
+    "width": 169,
+    "height": 94,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/garden-residences.webp"
+  },
+  {
+    "path": "/assets/communities/community-park.webp",
+    "alt": "Community park and gazebo",
+    "width": 159,
+    "height": 94,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/community-park.webp"
+  },
+  {
+    "path": "/assets/communities/pool-residences.webp",
+    "alt": "Residential buildings and pool",
+    "width": 163,
+    "height": 94,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/pool-residences.webp"
+  },
+  {
+    "path": "/assets/services/maintenance.webp",
+    "alt": "Maintenance service tools",
+    "width": 107,
+    "height": 74,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/maintenance.webp"
+  },
+  {
+    "path": "/assets/services/cleaning.webp",
+    "alt": "Cleaning supplies",
+    "width": 109,
+    "height": 74,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/cleaning.webp"
+  },
+  {
+    "path": "/assets/services/moving.webp",
+    "alt": "Moving boxes and worker",
+    "width": 101,
+    "height": 74,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/moving.webp"
+  },
+  {
+    "path": "/assets/services/pest-control.webp",
+    "alt": "Pest control service",
+    "width": 105,
+    "height": 74,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/pest-control.webp"
+  },
+  {
+    "path": "/assets/services/gardening.webp",
+    "alt": "Gardening service",
+    "width": 104,
+    "height": 74,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/gardening.webp"
+  },
+  {
+    "path": "/assets/avatars/super-admin.webp",
+    "alt": "Illustrated super admin avatar",
+    "width": 74,
+    "height": 66,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/avatars/community-admin.webp",
+    "alt": "Illustrated community admin avatar",
+    "width": 73,
+    "height": 66,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/avatars/service-provider.webp",
+    "alt": "Illustrated service provider avatar",
+    "width": 75,
+    "height": 66,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/avatars/product-verifier.webp",
+    "alt": "Illustrated product verifier avatar",
+    "width": 73,
+    "height": 66,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/avatars/resident.webp",
+    "alt": "Illustrated resident avatar",
+    "width": 73,
+    "height": 66,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/communities/apartment-courtyard.webp",
+    "alt": "Apartment courtyard",
+    "width": 113,
+    "height": 153,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/apartment-courtyard.webp"
+  },
+  {
+    "path": "/assets/communities/playground.webp",
+    "alt": "Residential playground",
+    "width": 104,
+    "height": 153,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/playground.webp"
+  },
+  {
+    "path": "/assets/communities/neighbourhood-gathering.webp",
+    "alt": "Community gathering",
+    "width": 104,
+    "height": 153,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/communities/thumbnails/neighbourhood-gathering.webp"
+  },
+  {
+    "path": "/assets/services/packing.webp",
+    "alt": "Packed cardboard boxes",
+    "width": 144,
+    "height": 73,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/packing.webp"
+  },
+  {
+    "path": "/assets/services/pet-care.webp",
+    "alt": "Pet care service illustration",
+    "width": 141,
+    "height": 73,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/pet-care.webp"
+  },
+  {
+    "path": "/assets/services/tools.webp",
+    "alt": "Handyman tools",
+    "width": 141,
+    "height": 72,
+    "type": "synthetic demo image",
+    "thumbnail": "/assets/services/thumbnails/tools.webp"
+  },
+  {
+    "path": "/assets/illustrations/no-listings.webp",
+    "alt": "Empty box with leaf",
+    "width": 81,
+    "height": 72,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/no-requests.webp",
+    "alt": "Empty inbox",
+    "width": 74,
+    "height": 72,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/no-results.webp",
+    "alt": "Search illustration",
+    "width": 55,
+    "height": 72,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/no-activity.webp",
+    "alt": "Seedling illustration",
+    "width": 66,
+    "height": 72,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/no-appointments.webp",
+    "alt": "Calendar illustration",
+    "width": 61,
+    "height": 72,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/no-verifications.webp",
+    "alt": "Verification shield",
+    "width": 52,
+    "height": 54,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/create-first-listing.webp",
+    "alt": "Resident packing a box",
+    "width": 87,
+    "height": 79,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/give-and-get.webp",
+    "alt": "Neighbours sharing a box",
+    "width": 95,
+    "height": 79,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  },
+  {
+    "path": "/assets/illustrations/build-community.webp",
+    "alt": "Community members",
+    "width": 132,
+    "height": 80,
+    "type": "synthetic demo image",
+    "thumbnail": null
+  }
+]

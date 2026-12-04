@@ -1,0 +1,17 @@
+Feature: Synthetic design references
+  @AC-UX-07-02 @AC-UX-08-02 @AC-UX-09-02
+  Scenario: Find a giveaway and read the listing
+    Given the resident home reference is open
+    When I explore the marketplace and filter to free items
+    Then I can read the plant listing
+
+  @AC-UX-23-04
+  Scenario: Inspect the five mobile and desktop compositions
+    Given the preview is running
+    Then each reference fits the supported screen widths
+
+  @AC-UX-10-02
+  Scenario: Preview a draft without publishing it
+    Given the listing form reference is open
+    When I enter a giveaway and choose a synthetic photo
+    Then I can preview the giveaway and return to editing

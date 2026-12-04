@@ -1,0 +1,33 @@
+# Feature template (example: deals)
+```
+deals/
+  deals.module.ts
+  deals.facade.ts
+  presentation/
+    controllers/deals.controller.ts
+    dto/requests/accept-reservation.dto.ts
+    dto/responses/deal-response.dto.ts
+    mappers/deal-response.mapper.ts
+  application/
+    use-cases/accept-reservation.use-case.ts
+    use-cases/confirm-handover.use-case.ts
+    queries/get-deal.query.ts
+    ports/deal-repository.port.ts
+    ports/deal-repository.token.ts
+  domain/
+    entities/deal.entity.ts
+    value-objects/money.vo.ts
+    enums/deal-status.enum.ts
+    policies/reservation.policy.ts
+    state-machines/deal.state-machine.ts
+    events/deal-reserved.event.ts
+    errors/deal-conflict.error.ts
+  infrastructure/
+    persistence/postgres/pg-deal.repository.ts
+    persistence/postgres/deal.queries.ts
+    persistence/postgres/deal-row.mapper.ts
+  tests/unit/reservation.policy.spec.ts
+  tests/unit/accept-reservation.use-case.spec.ts
+  tests/integration/pg-deal.repository.spec.ts
+```
+Controller -> validated command -> use case -> policy + repository ports inside UoW -> receipt/audit/outbox -> commit -> response mapper. Example is a proposed naming and layout contract, not executable code. Use one service for simple features; add optional folders only when needed.

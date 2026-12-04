@@ -1,0 +1,29 @@
+Feature: Residents share approved items in their community
+  @AC-FRM-027-01 @AC-APT-001 @AC-TXN-001 @AC-LST-001 @AC-CAT-001 @AC-FRM-040 @AC-FRM-044 @AC-FRM-046 @AC-FRM-008
+  Scenario: Moderate, publish and browse a listing with photos and video
+    Given I sign in with the local development administrator account
+    When I create a community from the Community tab
+    Then the new community can issue a resident invitation
+    Given two registered and approved residents of this community
+    When the seller suggests a category and staff approves it
+    And the seller drops listing photos and a video and submits for review
+    Then the neighbour cannot see the listing before publication
+    When staff reviews the gallery and publishes the listing
+    Then the neighbour can search and filter the approved listing
+    And the neighbour can browse its photos and play its private video
+    And a guest cannot access its media
+    When the buyer messages the seller and proposes an inspection
+    Then the seller can confirm the appointment and reservation
+    When the seller changes their profile image
+    Then their new avatar survives a reload
+    When staff adds a cleared provider, a service offer and an announcement
+    Then the neighbour sees the offer and announcement
+    And the platform admin can grant scoped administration to the seller
+
+  @AC-ADM-001 @AC-FRM-008-01 @AC-FRM-011-01 @AC-FRM-006-01
+  Scenario: Invite a new community administrator from the admin workspace
+    Given I sign in with the local development administrator account
+    When I create a community from the Community tab
+    Then the new community can issue a resident invitation
+    When I save community settings and generate a scannable short invitation
+    Then a new admin can activate their scoped account and sign in

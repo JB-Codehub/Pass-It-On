@@ -1,6 +1,0 @@
-packages:
-  - "apps/api"
-  - "apps/web"
-  - "apps/packages/*"
-allowBuilds:
-  '@parcel/watcher': false

@@ -1,0 +1,48 @@
+name: CI
+on:
+  pull_request:
+  push:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pio_ci
+          POSTGRES_PASSWORD: pio_ci_only
+          POSTGRES_DB: pio_development
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U pio_ci -d pio_development"
+          --health-interval 3s
+          --health-timeout 4s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: |
+          mkdir -p .local
+          printf '%s\n' 'postgresql://pio_ci:pio_ci_only@127.0.0.1:55432/pio_development' > .local/database-url
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Unit and PostgreSQL integration tests
+        run: node --test src/tests/unit/*.test.mjs src/tests/integration/*.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:bdd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-verification
+          path: reports/
+          retention-days: 7
