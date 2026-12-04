@@ -1,6 +1,9 @@
 name: Deploy Vercel demo
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex/admin-publishing
 permissions:
   contents: read
 concurrency:
@@ -11,6 +14,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
   deploy:
     needs: ci
+    if: github.event_name == 'workflow_dispatch' || vars.DEMO_AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: vercel-demo
@@ -20,6 +24,7 @@ jobs:
       VERCEL_API_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
       VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
       DEMO_ORIGIN: ${{ vars.DEMO_WEB_ORIGIN }}
+      DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
       DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
       PIO_DB_ENV: staging
     steps:
@@ -30,13 +35,13 @@ jobs:
           cache: npm
       - name: Verify deployment configuration
         run: |
-          for key in VERCEL_ORG_ID VERCEL_TOKEN VERCEL_API_PROJECT_ID VERCEL_WEB_PROJECT_ID DEMO_ORIGIN DATABASE_URL; do
+          for key in VERCEL_ORG_ID VERCEL_TOKEN VERCEL_API_PROJECT_ID VERCEL_WEB_PROJECT_ID DEMO_ORIGIN DEMO_API_ORIGIN DATABASE_URL; do
             if [[ -z "${!key}" ]]; then
               echo "::error::Missing vercel-demo setting: $key"
               exit 1
             fi
           done
-          node -e 'const url=new URL(process.env.DEMO_ORIGIN); if(url.protocol!=="https:"||url.origin!==process.env.DEMO_ORIGIN) throw new Error("Use an HTTPS origin with no trailing slash")'
+          node -e 'for(const key of ["DEMO_ORIGIN","DEMO_API_ORIGIN"]){const value=process.env[key],url=new URL(value);if(url.protocol!=="https:"||url.origin!==value) throw new Error("Configure HTTPS origins with no trailing slash")}'
       - run: npm ci
       - name: Apply schema to the demo database
         run: node src/database/run.mjs migrate
@@ -45,10 +50,15 @@ jobs:
         run: |
           set -euo pipefail
           deploy() {
-            npx --yes vercel@68.6.0 deploy --prod --yes --token "$VERCEL_TOKEN" "$@"
+            npx --yes vercel@68.6.0 deploy --prod --yes --archive=tgz --token "$VERCEL_TOKEN" "$@"
           }
-          api_url=$(VERCEL_PROJECT_ID="$VERCEL_API_PROJECT_ID" deploy             --env "DATABASE_URL=$DATABASE_URL"             --env "PIO_DB_ENV=staging"             --env "APP_ORIGIN=$DEMO_ORIGIN")
-          VERCEL_PROJECT_ID="$VERCEL_WEB_PROJECT_ID" deploy             --env "PIO_API_ORIGIN=$api_url"             --build-env "PIO_API_ORIGIN=$api_url"
-          curl --fail --silent --show-error "$api_url/api/v1/health"
+          VERCEL_PROJECT_ID="$VERCEL_API_PROJECT_ID" deploy \
+            --env "DATABASE_URL=$DATABASE_URL" \
+            --env "PIO_DB_ENV=staging" \
+            --env "APP_ORIGIN=$DEMO_ORIGIN"
+          VERCEL_PROJECT_ID="$VERCEL_WEB_PROJECT_ID" deploy \
+            --env "PIO_API_ORIGIN=$DEMO_API_ORIGIN" \
+            --build-env "PIO_API_ORIGIN=$DEMO_API_ORIGIN"
+          curl --fail --silent --show-error "$DEMO_API_ORIGIN/api/v1/health"
           curl --fail --silent --show-error --output /dev/null "$DEMO_ORIGIN/login"
           echo "Demo login: $DEMO_ORIGIN/login" >> "$GITHUB_STEP_SUMMARY"

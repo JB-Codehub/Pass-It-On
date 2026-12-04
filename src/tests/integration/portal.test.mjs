@@ -408,6 +408,71 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         ).items[0].reserved,
         true,
       );
+
+      const staff = { cookie: platformCookie, csrf: platformCsrf };
+      const announcement = {
+        operation: "announce",
+        title: "Synthetic local notice",
+        body: "Visible to the right community.",
+        notify: true,
+      };
+      await assert.rejects(
+        execute(outsider, announcement),
+        (e) => e.status === 403,
+      );
+      const saved = await execute(staff, { ...announcement, draft: true });
+      assert.equal(
+        (await ops.notifications(buyer.cookie)).items.some(
+          (n) => n.id === saved.id,
+        ),
+        false,
+      );
+      await execute(staff, {
+        operation: "announcement-status",
+        id: saved.id,
+        version: 1,
+        status: "PUBLISHED",
+      });
+      assert.equal(
+        (await ops.notifications(outsider.cookie)).items.some(
+          (n) => n.id === saved.id,
+        ),
+        false,
+      );
+      const alert = (await ops.notifications(buyer.cookie)).items.find(
+        (n) => n.id === saved.id,
+      );
+      assert.equal(alert.read, false);
+      await execute(buyer, {
+        operation: "read-notification",
+        id: saved.id,
+        kind: "announcement",
+      });
+      assert.equal(
+        (await ops.notifications(buyer.cookie)).items.find(
+          (n) => n.id === saved.id,
+        ).read,
+        true,
+      );
+      await execute(buyer, {
+        operation: "notification-settings",
+        announcements: false,
+        chat: true,
+        appointments: true,
+        reservations: true,
+      });
+      assert.equal(
+        (await ops.notifications(buyer.cookie)).items.some(
+          (n) => n.id === saved.id,
+        ),
+        false,
+      );
+      assert.equal(
+        (await ops.notifications(seller.cookie)).items.some(
+          (n) => n.id === saved.id,
+        ),
+        true,
+      );
       const avatar = {
         operation: "avatar",
         communityId: area.id,

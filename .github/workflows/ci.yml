@@ -2,6 +2,8 @@ name: CI
 on:
   pull_request:
   push:
+    branches-ignore:
+      - codex/admin-publishing
   workflow_call:
 permissions:
   contents: read

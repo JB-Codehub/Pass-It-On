@@ -86,3 +86,39 @@ test("AC-FRM-018 / AC-FRM-031 validate paired availability and explicit reservat
     false,
   );
 });
+
+test("AC-FRM-015 and AC-FRM-044 reject invalid service prices and announcement dates", () => {
+  const service = {
+    operation: "offer",
+    communityId: scope,
+    title: "Repair",
+    description: "Synthetic",
+    providerId: randomUUID(),
+    categoryId: randomUUID(),
+  };
+  assert.equal(
+    commands.safeParse({ ...service, priceType: "FIXED", amount: "0" }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...service, priceType: "FIXED", amount: "10.25" })
+      .success,
+    true,
+  );
+  assert.equal(
+    commands.safeParse({ ...service, priceType: "QUOTE", amount: "10" })
+      .success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({
+      operation: "announce",
+      communityId: scope,
+      title: "Notice",
+      body: "Synthetic",
+      startsAt: "2030-01-02T12:00:00Z",
+      expiresAt: "2030-01-01T12:00:00Z",
+    }).success,
+    false,
+  );
+});
