@@ -471,7 +471,29 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         }),
         newCategory,
       );
+
       const staff = { cookie: platformCookie, csrf: platformCsrf };
+      process.env.INVITATION_SHARE_KEY = randomBytes(32).toString("hex");
+      const link = await execute(staff, {
+        operation: "invite",
+        maxUses: 2,
+        expiryDays: 7,
+      });
+      const shared = await ops.shareInvitation(platformCookie, link.id);
+      assert.match(shared.token, /^[A-Za-z0-9_-]{22}$/);
+      assert.equal(
+        (await ops.shareInvitation(platformCookie, link.id)).token,
+        shared.token,
+      );
+      await assert.rejects(
+        ops.shareInvitation(buyer.cookie, link.id),
+        (e) => e.status === 403,
+      );
+      await execute(staff, { operation: "revoke-invite", id: link.id });
+      await assert.rejects(
+        ops.shareInvitation(platformCookie, link.id),
+        (e) => e.status === 403,
+      );
       const announcement = {
         operation: "announce",
         title: "Synthetic local notice",

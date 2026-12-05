@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { toCanvas } from "qrcode";
 import { Icon } from "./shop-shell";
 import type { Workspace, CommunitySettings } from "../listings/portal-types";
 
@@ -212,60 +211,6 @@ export function CommunityForm({
         {create ? "Save draft" : "Save community settings"}
       </button>
     </form>
-  );
-}
-
-export function InvitePreview({ url, size }: { url: string; size: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [message, setMessage] = useState("");
-  useEffect(() => {
-    if (canvas.current)
-      toCanvas(canvas.current, url, { width: size, margin: 2 }).catch(() =>
-        setMessage("QR code could not be generated."),
-      );
-  }, [url, size]);
-  return (
-    <div className="invitePreview">
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-label="Resident invitation QR code"
-      />
-      <div>
-        <a href={url}>Open resident invitation</a>
-        <p>
-          <strong>Registration URL</strong>
-          <br />
-          {url}
-        </p>
-        <button
-          className="outlineAction"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              setMessage("Invitation link copied.");
-            } catch {
-              setMessage("Select the link above to copy it.");
-            }
-          }}
-        >
-          Copy invitation link
-        </button>
-        <button
-          className="outlineAction"
-          onClick={() => {
-            if (!canvas.current) return;
-            const link = document.createElement("a");
-            link.href = canvas.current.toDataURL("image/png");
-            link.download = "community-registration-qr.png";
-            link.click();
-          }}
-        >
-          Download QR
-        </button>
-        <p role="status">{message}</p>
-      </div>
-    </div>
   );
 }
 

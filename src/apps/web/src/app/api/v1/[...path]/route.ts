@@ -18,7 +18,7 @@ async function forward(
   const path = (await ctx.params).path.join("/");
   if (
     !routes.has(path) &&
-    !(req.method === "GET" && /^media\/[a-f0-9-]{36}$/.test(path))
+    !(req.method === "GET" && (/^media\/[a-f0-9-]{36}$/.test(path)||/^invitations\/[a-f0-9-]{36}\/share$/.test(path)))
   )
     return new Response(null, { status: 404 });
   const headers = new Headers();

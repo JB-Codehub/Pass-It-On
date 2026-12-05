@@ -1190,3 +1190,75 @@ a.communityCard:hover {
     max-width: 100%;
   }
 }
+
+.inviteCenter h2 {
+  font-size: 1.3rem;
+}
+.invitationList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.invitationList .demoRow {
+  margin: 8px 0 0;
+}
+.invitationForm.publishForm {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.invitationForm p {
+  margin: 0;
+}
+.invitationShare {
+  display: grid;
+  grid-template-columns: minmax(112px, 180px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.invitationQR {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  min-height: 150px;
+}
+.invitationQR canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.invitationQR canvas[hidden] {
+  display: none;
+}
+.invitationShareDetails {
+  min-width: 0;
+}
+.invitationShareDetails p {
+  margin-top: 0;
+}
+.invitationShareDetails label {
+  margin: 10px 0;
+}
+.invitationShareDetails a {
+  display: inline-block;
+  margin-top: 12px;
+  text-decoration: underline;
+}
+.invitationShareDetails .formActions {
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .invitationShare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invitationQR {
+    justify-self: center;
+    width: min(100%, 160px);
+  }
+  .inviteCenter .demoHeading h2 {
+    font-size: 1.15rem;
+  }
+}

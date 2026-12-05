@@ -56,7 +56,7 @@ export async function communityData(
   const invitations = staff
     ? (
         await db.query(
-          "SELECT id,use_count,max_uses,expires_at,revoked_at FROM invitations WHERE kind='RESIDENT' AND community_id=$1 ORDER BY expires_at DESC LIMIT 50",
+          "SELECT id,use_count,max_uses,expires_at,revoked_at,expires_at<=now() AS expired FROM invitations WHERE kind='RESIDENT' AND community_id=$1 ORDER BY expires_at DESC LIMIT 50",
           [scope],
         )
       ).rows

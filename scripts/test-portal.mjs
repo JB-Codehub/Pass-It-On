@@ -50,6 +50,7 @@ try {
     NODE_ENV: "test",
     PIO_DB_ENV: "test",
     DEV_ALLOW_PASSWORD_STAFF: "true",
+    INVITATION_SHARE_KEY: randomBytes(32).toString("hex"),
     DATABASE_URL: local.href,
     PIO_BDD_DATABASE_URL: local.href,
     PIO_BDD_PASSWORD: password,

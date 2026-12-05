@@ -9,6 +9,7 @@ const env = {
   DATABASE_URL: db.href,
   PIO_DB_ENV: "development",
   DEV_ALLOW_PASSWORD_STAFF: "true",
+  INVITATION_SHARE_KEY: process.env.INVITATION_SHARE_KEY ?? db.password,
   APP_ORIGIN: origin,
   PIO_API_ORIGIN: "http://127.0.0.1:3211",
   API_PORT: "3211",

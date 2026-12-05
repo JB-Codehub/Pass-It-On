@@ -75,6 +75,7 @@ export interface Workspace {
     use_count: number;
     expires_at: string;
     revoked_at: string | null;
+    expired:boolean;
   }[];
   administrators?: { id: string; name: string }[];
   providers?: {

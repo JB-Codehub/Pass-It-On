@@ -4,6 +4,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import ffmpeg from "@ffmpeg-installer/ffmpeg";
 import { readFile, mkdir } from "node:fs/promises";
+import { createResidentInvitation } from "./admin-login.mjs";
 const photo = "src/tests/fixtures/uploads/listing/item-photo.webp";
 const other = "src/tests/fixtures/uploads/listing/item-photo.jpg";
 async function resident(world, name, href) {
@@ -53,20 +54,9 @@ After(async function () {
 Given(
   "two registered and approved residents of this community",
   async function () {
-    const link = this.page.getByRole("link", {
-      name: "Open resident invitation",
-    });
-    this.seller = await resident(
-      this,
-      "Synthetic Seller",
-      await link.getAttribute("href"),
-    );
-    await this.page.getByRole("button", { name: "Invite resident" }).click();
-    this.buyer = await resident(
-      this,
-      "Synthetic Neighbour",
-      await link.getAttribute("href"),
-    );
+    this.seller = await resident(this, "Synthetic Seller", this.residentInvite);
+    const next = await createResidentInvitation(this.page);
+    this.buyer = await resident(this, "Synthetic Neighbour", next);
   },
 );
 When(
@@ -351,14 +341,35 @@ When(
       .fill("Arrange collection with your neighbour.");
     await page.getByRole("button", { name: "Save community settings" }).click();
     await page.getByText("Synthetic street", { exact: true }).waitFor();
-    const invite = page.getByRole("link", { name: "Open resident invitation" });
-    assert.match(
-      await invite.getAttribute("href"),
-      /\/join\/[A-Za-z0-9_-]{22}$/,
-    );
+    await page.reload();
     await page
+      .getByRole("button", { name: "View QR & link", exact: true })
+      .click();
+    const share = page.getByRole("dialog", { name: "Share registration" });
+    const url = await share.getByLabel("Registration URL").inputValue();
+    assert.match(url, /\/join\/[A-Za-z0-9_-]{22}$/);
+    assert.equal(url, this.residentInvite);
+    await share
       .getByRole("img", { name: "Resident invitation QR code" })
       .waitFor();
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await share.getByRole("button", { name: "Copy link", exact: true }).click();
+    await share
+      .getByText("Registration link copied.", { exact: true })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      url,
+    );
+    const download = page.waitForEvent("download");
+    await share.getByRole("button", { name: "Download QR" }).click();
+    assert.equal(
+      (await download).suggestedFilename(),
+      "community-registration-qr.png",
+    );
+    await share.getByRole("button", { name: "Close form" }).click();
   },
 );
 Then(

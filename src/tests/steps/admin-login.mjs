@@ -62,11 +62,25 @@ When("I create a community from the Community tab", async function () {
 });
 Then("the new community can issue a resident invitation", async function () {
   await this.page.getByRole("heading", { name: this.communityName }).waitFor();
-  await this.page.getByRole("button", { name: "Invite resident" }).click();
-  await this.page
-    .getByRole("link", { name: "Open resident invitation" })
-    .waitFor();
+  this.residentInvite = await createResidentInvitation(this.page);
 });
+
+export async function createResidentInvitation(page) {
+  await page
+    .getByRole("button", { name: "Invite resident", exact: true })
+    .click();
+  const form = page.getByRole("dialog", { name: "Invite residents" });
+  await form.getByRole("button", { name: "Create QR & link" }).click();
+  const share = page.getByRole("dialog", { name: "Share registration" });
+  await share
+    .getByRole("img", { name: "Resident invitation QR code" })
+    .waitFor();
+  const url = await share
+    .getByRole("link", { name: "Open resident invitation" })
+    .getAttribute("href");
+  await share.getByRole("button", { name: "Close form" }).click();
+  return url;
+}
 
 Given("I open the login page with a sample password", async function () {
   await this.page.setViewportSize({ width: 390, height: 844 });

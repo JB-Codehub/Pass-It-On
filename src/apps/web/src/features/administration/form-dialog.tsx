@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 export function FormDialog({
   title,
@@ -11,21 +11,26 @@ export function FormDialog({
   children: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
+  const titleId = useId();
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    return () => {
+      if (element?.open) element.close();
+    };
   }, []);
   return (
     <dialog
       ref={dialog}
       className="portalDialog"
-      aria-labelledby="portal-dialog-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
       <div className="portalDialogHeader">
-        <h2 id="portal-dialog-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button
           type="button"
           className="outlineAction"

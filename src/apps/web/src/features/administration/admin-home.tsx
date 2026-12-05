@@ -3,11 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-import {
-  CommunityForm,
-  CommunitySummary,
-  InvitePreview,
-} from "./community-settings";
+import { CommunityForm, CommunitySummary } from "./community-settings";
 import Image from "next/image";
 import { Shell, Icon } from "./shop-shell";
 import { ShopHome } from "./shop-home";
@@ -22,6 +18,7 @@ import { Inbox } from "../listings/inbox";
 import { PostList } from "../listings/post-list";
 import { Gallery } from "../listings/gallery";
 import type { Workspace, Product, Send } from "../listings/portal-types";
+import { CommunityInvitations } from "./community-invitations";
 import { FormDialog } from "./form-dialog";
 import { CommunityPanel } from "./community-panel";
 export default function AdminHome({
@@ -47,10 +44,6 @@ export default function AdminHome({
   const community = data.communities.find((c) => c.id === data.scope);
   const isDraft = community?.status === "DRAFT";
   const [searches, setSearches] = useState<Record<string, number>>({});
-  const [maxUses, setMaxUses] = useState(1);
-  const [expiryDays, setExpiryDays] = useState(7);
-  const [qrSize, setQrSize] = useState(160);
-  const [inviteId, setInviteId] = useState("");
   const [chat, setChat] = useState({
     id: "",
     mode: "Chat" as "Chat" | "Appointment" | "Reservation",
@@ -72,10 +65,8 @@ export default function AdminHome({
     .map(([q]) => q);
   const router = useRouter();
   const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [invitation, setInvitation] = useState("");
+    [busy, setBusy] = useState(false);
   const retry = useRef({ signature: "", key: "" });
-  const inviteSecret = useRef("");
   const command = useCallback(
     async (body: Record<string, unknown>) => {
       setBusy(true);
@@ -126,34 +117,6 @@ export default function AdminHome({
     if (result) {
       setChat({ id: result.id, mode });
       setTab("Chat");
-    }
-  }
-  async function invite() {
-    if (!inviteSecret.current)
-      inviteSecret.current = btoa(
-        String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))),
-      )
-        .replaceAll("+", "-")
-        .replaceAll("/", "_")
-        .replace(/=+$/, "");
-    const hash = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(inviteSecret.current),
-    );
-    const tokenHash = Array.from(new Uint8Array(hash), (b) =>
-      b.toString(16).padStart(2, "0"),
-    ).join("");
-    const result = await command({
-      operation: "invite",
-      communityId: data.scope,
-      tokenHash,
-      maxUses,
-      expiryDays,
-    });
-    if (result) {
-      setInviteId(result.id);
-      setInvitation(location.origin + "/join/" + inviteSecret.current);
-      inviteSecret.current = "";
     }
   }
   return (
@@ -431,108 +394,11 @@ export default function AdminHome({
                 )}
                 <CommunitySummary details={data.details} />
                 {!isDraft && (
-                  <section className="inviteBlock">
-                    <h3>QR & registration links</h3>
-                    <div className="inviteOptions">
-                      <label>
-                        Maximum uses
-                        <input
-                          type="number"
-                          min="1"
-                          max="100"
-                          step="1"
-                          value={maxUses || ""}
-                          onChange={(e) => setMaxUses(Number(e.target.value))}
-                        />
-                      </label>
-                      <label>
-                        Valid for
-                        <select
-                          value={expiryDays}
-                          onChange={(e) =>
-                            setExpiryDays(Number(e.target.value))
-                          }
-                        >
-                          {[1, 3, 7, 14, 30].map((n) => (
-                            <option key={n} value={n}>
-                              {n} {n === 1 ? "day" : "days"}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        QR size
-                        <select
-                          value={qrSize}
-                          onChange={(e) => setQrSize(Number(e.target.value))}
-                        >
-                          <option value={160}>Screen</option>
-                          <option value={480}>Print</option>
-                        </select>
-                      </label>
-                    </div>
-                    <button
-                      disabled={
-                        busy ||
-                        !Number.isInteger(maxUses) ||
-                        maxUses < 1 ||
-                        maxUses > 100
-                      }
-                      onClick={invite}
-                    >
-                      Invite resident
-                    </button>
-                    {invitation && (
-                      <InvitePreview url={invitation} size={qrSize} />
-                    )}
-                    {data.invitations?.length ? (
-                      <details>
-                        <summary>Manage registration links</summary>
-                        {data.invitations.map((inv) => (
-                          <div className="demoRow" key={inv.id}>
-                            <div>
-                              <strong>
-                                {inv.use_count} / {inv.max_uses} uses
-                              </strong>
-                              <small>
-                                Expires{" "}
-                                {new Date(inv.expires_at).toLocaleString(
-                                  "en-AE",
-                                )}
-                              </small>
-                            </div>
-                            {inv.revoked_at ? (
-                              <span className="statusPill">Revoked</span>
-                            ) : (
-                              <button
-                                className="outlineAction"
-                                disabled={busy}
-                                onClick={async () => {
-                                  if (
-                                    !window.confirm(
-                                      "Revoke this registration link and QR code?",
-                                    )
-                                  )
-                                    return;
-                                  if (
-                                    (await command({
-                                      operation: "revoke-invite",
-                                      communityId: data.scope,
-                                      id: inv.id,
-                                    })) &&
-                                    inviteId === inv.id
-                                  )
-                                    setInvitation("");
-                                }}
-                              >
-                                Revoke link
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </details>
-                    ) : null}
-                  </section>
+                  <CommunityInvitations
+                    data={data}
+                    send={command}
+                    busy={busy}
+                  />
                 )}
                 {!isDraft &&
                   (

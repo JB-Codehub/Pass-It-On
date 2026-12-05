@@ -85,7 +85,10 @@ export const commands = z
         operation: z.literal("invite"),
         maxUses: z.number().int().min(1).max(100).default(1),
         expiryDays: z.number().int().min(1).max(30).default(7),
-        tokenHash: z.string().regex(/^[a-f0-9]{64}$/),
+        tokenHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
       })
       .strict(),
     versioned.extend({ operation: z.literal("approve-member") }).strict(),

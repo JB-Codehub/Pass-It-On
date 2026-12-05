@@ -4,6 +4,11 @@ import {
   markNotification,
   notifyConversation,
 } from "./notifications";
+import { randomUUID } from "node:crypto";
+import {
+  invitationShareToken,
+  invitationTokenDigest,
+} from "./invitation-share";
 import { isCoordination } from "../listings/coordination.schema";
 import { browse, catalog } from "../listings/catalog";
 import { passwordStaffEnabled } from "../identity/staff-passkeys";
@@ -81,6 +86,34 @@ export class OperationsService {
             .map((r) => r.community_id)
         : [],
     };
+  }
+  async shareInvitation(cookie: string, id: string) {
+    if (!z.uuid().safeParse(id).success)
+      throw new BadRequestException("Invalid invitation.");
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      const {
+        rows: [invite],
+      } = await db.query(
+        `SELECT i.id,i.token_hash,i.expires_at,i.max_uses,i.use_count
+        FROM invitations i JOIN communities c ON c.id=i.community_id
+        WHERE i.id=$1 AND i.community_id=ANY($2::uuid[]) AND c.status='ACTIVE'
+          AND i.kind='RESIDENT' AND i.revoked_at IS NULL AND i.expires_at>now() AND i.use_count<i.max_uses`,
+        [id, actor.grants],
+      );
+      if (!invite) throw deny();
+      const token = invitationShareToken(id);
+      if (!token || invitationTokenDigest(token) !== invite.token_hash)
+        throw new ConflictException(
+          "This link cannot be reopened. Create a new invitation to share.",
+        );
+      return {
+        token,
+        expiresAt: invite.expires_at,
+        maxUses: invite.max_uses,
+        useCount: invite.use_count,
+      };
+    });
   }
   async notifications(cookie: string) {
     return this.transaction(async (db) => {
@@ -393,13 +426,21 @@ export class OperationsService {
         if (!r.rowCount) throw conflict();
         return cmd.id;
       }
-      case "invite":
-        return (
-          await db.query(
-            "INSERT INTO invitations(community_id,kind,token_hash,expires_at,created_by,max_uses) VALUES($1,'RESIDENT',$2,now()+$5::int*interval '1 day',$3,$4) RETURNING id",
-            [cmd.communityId, cmd.tokenHash, a.id, cmd.maxUses, cmd.expiryDays],
-          )
-        ).rows[0].id;
+      case "invite": {
+        const id = randomUUID();
+        const token = invitationShareToken(id);
+        const tokenHash =
+          cmd.tokenHash ?? (token && invitationTokenDigest(token));
+        if (!tokenHash)
+          throw new ConflictException(
+            "Registration links are unavailable until invitation sharing is configured.",
+          );
+        await db.query(
+          "INSERT INTO invitations(id,community_id,kind,token_hash,expires_at,created_by,max_uses) VALUES($1,$2,'RESIDENT',$3,now()+$6::int*interval '1 day',$4,$5)",
+          [id, cmd.communityId, tokenHash, a.id, cmd.maxUses, cmd.expiryDays],
+        );
+        return id;
+      }
       case "revoke-invite": {
         const result = await db.query(
           "UPDATE invitations SET revoked_at=now() WHERE community_id=$1 AND id=$2 AND kind='RESIDENT' AND revoked_at IS NULL",

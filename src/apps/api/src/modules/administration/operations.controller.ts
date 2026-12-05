@@ -12,6 +12,7 @@ import {
   Headers,
   Header,
   Query,
+  Param,
   ForbiddenException,
   Res,
   Req,
@@ -103,6 +104,11 @@ export class OperationsController {
     @Query() query: unknown,
   ) {
     return this.operations.catalog(cookie, query);
+  }
+  @Get("invitations/:id/share")
+  @Header("Cache-Control", "private, no-store")
+  shareInvitation(@Headers("cookie") cookie: string, @Param("id") id: string) {
+    return this.operations.shareInvitation(cookie, id);
   }
   @Get("notifications")
   @Header("Cache-Control", "private, no-store")
