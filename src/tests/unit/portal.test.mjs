@@ -122,3 +122,18 @@ test("AC-FRM-015 and AC-FRM-044 reject invalid service prices and announcement d
     false,
   );
 });
+
+test("AC-FRM-019 validates versioned edits and permits retaining existing media", () => {
+  const edit = {
+    ...base,
+    operation: "edit-listing",
+    id: randomUUID(),
+    version: 2,
+  };
+  assert.equal(commands.safeParse(edit).success, true);
+  assert.equal(commands.safeParse({ ...edit, version: 0 }).success, false);
+  assert.equal(
+    commands.safeParse({ ...edit, priceType: "FIXED", amount: "0" }).success,
+    false,
+  );
+});

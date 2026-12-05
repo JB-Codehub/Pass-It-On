@@ -37,6 +37,10 @@ export type CommunitySettings = {
   auto_category_id: string | null;
   auto_price_limit: string | null;
 };
+export type OwnedPost = Omit<Product, "category"> & {
+  category_id: string;
+  moderation_reason?: string | null;
+};
 export interface Workspace {
   details?: CommunitySettings;
   stats?: {
@@ -46,10 +50,7 @@ export interface Workspace {
     review: number;
     sold: number;
   };
-  mine?: (Pick<
-    Product,
-    "id" | "title" | "status" | "version" | "price_amount" | "price_type"
-  > & { moderation_reason?: string | null })[];
+  mine?: OwnedPost[];
 
   platform: boolean;
   canPost: boolean;
@@ -75,7 +76,7 @@ export interface Workspace {
     use_count: number;
     expires_at: string;
     revoked_at: string | null;
-    expired:boolean;
+    expired: boolean;
   }[];
   administrators?: { id: string; name: string }[];
   providers?: {

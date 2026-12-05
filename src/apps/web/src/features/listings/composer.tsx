@@ -5,7 +5,7 @@ import Image from "next/image";
 import { UploadZone, type Upload } from "./portal-media";
 import { priceRange } from "./pickup";
 import { Icon } from "../administration/shop-shell";
-import type { Workspace, Send } from "./portal-types";
+import type { Workspace, Send, OwnedPost } from "./portal-types";
 type Fields = {
   title: string;
   description: string;
@@ -21,10 +21,12 @@ export function Composer({
   data,
   send,
   done,
+  existing,
 }: {
   data: Workspace;
   send: Send;
   done: (message: string) => void;
+  existing?: OwnedPost;
 }) {
   const [files, setFiles] = useState<Upload[]>([]),
     [notice, setNotice] = useState(""),
@@ -38,7 +40,19 @@ export function Composer({
     setValue,
     formState: { isSubmitting },
   } = useForm<Fields>({
-    defaultValues: { priceType: "FREE", condition: "Good", categoryId: "" },
+    defaultValues: existing
+      ? {
+          title: existing.title,
+          description: existing.description,
+          categoryId: existing.category_id,
+          condition: existing.condition,
+          priceType: existing.price_type,
+          amount: existing.price_amount,
+          availableFrom: localTime(existing.available_from),
+          availableUntil: localTime(existing.available_until),
+          collectBy: localTime(existing.collect_by),
+        }
+      : { priceType: "FREE", condition: "Good", categoryId: "" },
   });
   const mode = useWatch({ control, name: "priceType" });
   const amount = useWatch({ control, name: "amount" });
@@ -71,18 +85,22 @@ export function Composer({
   return (
     <>
       <div className="demoHeading">
-        <h1>Add post</h1>{" "}
+        <h1>{existing ? "Edit post" : "Add post"}</h1>{" "}
         <div className="formActions">
-          <button
-            form="compose-listing"
-            className="outlineAction"
-            disabled={isSubmitting}
-            value="draft"
-          >
-            Save draft
-          </button>
+          {existing?.status !== "PUBLISHED" && (
+            <button
+              form="compose-listing"
+              className="outlineAction"
+              disabled={isSubmitting}
+              value="draft"
+            >
+              Save draft
+            </button>
+          )}
           <button form="compose-listing" disabled={isSubmitting}>
-            Submit post
+            {existing?.status === "PUBLISHED"
+              ? "Save changes for review"
+              : "Submit post"}
           </button>
         </div>
       </div>
@@ -99,7 +117,9 @@ export function Composer({
               setNotice("Choose an approved category.");
               return;
             }
-            if (!files.length || files[0].kind !== "image") {
+            if (
+              files.length ? files[0].kind !== "image" : !existing?.media.length
+            ) {
               setNotice("Choose a cover image first.");
               return;
             }
@@ -118,7 +138,13 @@ export function Composer({
             const toInstant = (value: string) =>
               value ? new Date(value).toISOString() : undefined;
             const result = await send({
-              operation: "submit",
+              ...(existing
+                ? {
+                    operation: "edit-listing",
+                    id: existing.id,
+                    version: existing.version,
+                  }
+                : { operation: "submit" }),
               draft,
               communityId: data.scope,
               ...listing,
@@ -126,10 +152,12 @@ export function Composer({
               availableUntil: toInstant(availableUntil),
               collectBy: toInstant(collectBy),
               amount: mode === "FREE" ? "0" : values.amount,
-              media: files.map((f) => ({
-                kind: f.kind,
-                data: f.url.split(",")[1],
-              })),
+              media: files.length
+                ? files.map((f) => ({
+                    kind: f.kind,
+                    data: f.url.split(",")[1],
+                  }))
+                : undefined,
             });
             if (result) {
               done(
@@ -143,6 +171,29 @@ export function Composer({
       >
         <section className="studioMedia">
           <h2>Photos & video</h2>
+          {existing?.media.length && !files.length ? (
+            <div className="existingListingMedia">
+              <p>
+                Your saved media will be kept unless you upload replacements.
+              </p>
+              <div className="mediaTray">
+                {existing.media.map((f) =>
+                  f.type === "video/mp4" ? (
+                    <video key={f.id} controls src={"/api/v1/media/" + f.id} />
+                  ) : (
+                    <Image
+                      key={f.id}
+                      src={"/api/v1/media/" + f.id}
+                      alt="Saved listing photo"
+                      width={160}
+                      height={110}
+                      unoptimized
+                    />
+                  ),
+                )}
+              </div>
+            </div>
+          ) : null}
           <UploadZone files={files} onChange={setFiles} />
           <div className="mediaTray">
             {files.map((f, i) => (
@@ -341,4 +392,12 @@ export function Composer({
       <p role="status">{notice}</p>
     </>
   );
+}
+
+function localTime(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
 }

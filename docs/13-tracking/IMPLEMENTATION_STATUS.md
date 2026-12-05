@@ -51,3 +51,7 @@ The compact community directory opens a shared form dialog, saves new communitie
 ## Reopenable resident links
 
 The invitation dialog opens the QR and registration URL immediately after creation. Administrators can reopen these links from the community list, copy the URL, use the device share sheet, and download the QR. New links are derived with a dedicated server key and checked against the existing token hash. Previously issued hash-only links can still be redeemed while eligible. Issue a replacement to recover sharing from the admin UI.
+
+## Listing revision editing
+
+Approved residents can reopen their drafts and published listings in My posts, preserve or replace media, and edit the listing fields. Published edits become a new revision awaiting moderation. Active reservations block edits. The original versions remain available to audit processes.

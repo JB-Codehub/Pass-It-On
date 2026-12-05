@@ -141,7 +141,21 @@ When(
     await this.seller.screenshot({ path: "reports/portal/composer.png" });
     await this.seller.getByRole("button", { name: "Save draft" }).click();
     await this.seller.getByRole("heading", { name: "My posts" }).waitFor();
-    await this.seller.getByRole("button", { name: "Submit draft" }).click();
+
+    await this.seller
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
+    assert.equal(
+      await this.seller.getByLabel("Item title").inputValue(),
+      "Demo reading lamp",
+    );
+    await this.seller.getByAltText("Saved listing photo").first().waitFor();
+    await this.seller
+      .getByLabel("Description", { exact: true })
+      .fill("Adjustable reading lamp with collection details.");
+    await this.seller
+      .getByRole("button", { name: "Submit post", exact: true })
+      .click();
     await this.seller
       .getByText("Pending approval", { exact: true })
       .first()
@@ -474,3 +488,32 @@ Then(
     await this.buyer.getByText("ACTIVE", { exact: true }).waitFor();
   },
 );
+
+When("an edit of the published listing returns to review", async function () {
+  const p = this.seller;
+  await p.reload();
+  await p.getByRole("button", { name: "Post & Sell" }).click();
+  await p.getByRole("button", { name: "Edit", exact: true }).click();
+  await p
+    .getByLabel("Description", { exact: true })
+    .fill("Adjustable reading lamp with updated pickup details.");
+  await p.getByRole("button", { name: "Save changes for review" }).click();
+  await p.getByRole("heading", { name: "My posts" }).waitFor();
+  await p
+    .locator(".demoRow")
+    .getByText("Pending approval", { exact: true })
+    .waitFor();
+  await this.buyer.reload();
+  await this.buyer.getByText("No matching items in this community.").waitFor();
+  await this.page.reload();
+  await this.page.getByText("Inspect listing", { exact: true }).click();
+  await this.page
+    .getByText("Adjustable reading lamp with updated pickup details.", {
+      exact: true,
+    })
+    .waitFor();
+  await this.page.getByRole("button", { name: "Publish", exact: true }).click();
+  await this.page
+    .getByRole("button", { name: "Publish", exact: true })
+    .waitFor({ state: "hidden" });
+});

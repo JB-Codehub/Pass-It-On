@@ -20,6 +20,29 @@ const communityFields = {
     .regex(/^\d{1,10}(\.\d{1,2})?$/)
     .optional(),
 };
+const postFields = {
+  draft: z.boolean().optional(),
+  availableFrom: z.iso.datetime().optional(),
+  availableUntil: z.iso.datetime().optional(),
+  collectBy: z.iso.datetime().optional(),
+  title: text(120),
+  description: text(2000),
+  categoryId: z.uuid(),
+  condition: z.enum(["Like new", "Good", "Fair"]),
+  priceType: z.enum(["FREE", "FIXED", "NEGOTIABLE"]),
+  amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
+  photo: z.string().min(4).max(1400000).optional(),
+  media: z
+    .array(
+      z.strictObject({
+        kind: z.enum(["image", "video"]),
+        data: z.string().min(4).max(8400000),
+      }),
+    )
+    .min(1)
+    .max(8)
+    .optional(),
+};
 export const commands = z
   .discriminatedUnion("operation", [
     ...coordination,
@@ -94,31 +117,9 @@ export const commands = z
     versioned.extend({ operation: z.literal("approve-member") }).strict(),
     scope.extend({ operation: z.literal("suggest"), name: text(80) }).strict(),
     versioned.extend({ operation: z.literal("approve-category") }).strict(),
-    scope
-      .extend({
-        operation: z.literal("submit"),
-        draft: z.boolean().optional(),
-        availableFrom: z.iso.datetime().optional(),
-        availableUntil: z.iso.datetime().optional(),
-        collectBy: z.iso.datetime().optional(),
-        title: text(120),
-        description: text(2000),
-        categoryId: z.uuid(),
-        condition: z.enum(["Like new", "Good", "Fair"]),
-        priceType: z.enum(["FREE", "FIXED", "NEGOTIABLE"]),
-        amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
-        photo: z.string().min(4).max(1400000).optional(),
-        media: z
-          .array(
-            z.strictObject({
-              kind: z.enum(["image", "video"]),
-              data: z.string().min(4).max(8400000),
-            }),
-          )
-          .min(1)
-          .max(8)
-          .optional(),
-      })
+    scope.extend({ operation: z.literal("submit"), ...postFields }).strict(),
+    versioned
+      .extend({ operation: z.literal("edit-listing"), ...postFields })
       .strict(),
     z
       .object({
@@ -201,24 +202,24 @@ export const commands = z
   )
   .refine(
     (v) =>
-      v.operation !== "submit" ||
+      (v.operation !== "submit" && v.operation !== "edit-listing") ||
       (v.priceType === "FREE" ? Number(v.amount) === 0 : Number(v.amount) > 0),
     { message: "Check price and pricing mode." },
   )
   .refine(
     (v) =>
-      v.operation !== "submit" ||
+      (v.operation !== "submit" && v.operation !== "edit-listing") ||
       (v.media
         ? !v.photo &&
           v.media[0]?.kind === "image" &&
           v.media.filter((m) => m.kind === "video").length <= 1 &&
           v.media.reduce((n, m) => n + m.data.length, 0) <= 16000000
-        : !!v.photo),
+        : !!v.photo || v.operation === "edit-listing"),
     { message: "Choose a cover photo and up to eight files." },
   )
   .refine(
     (v) =>
-      v.operation !== "submit" ||
+      (v.operation !== "submit" && v.operation !== "edit-listing") ||
       (!!v.availableFrom === !!v.availableUntil &&
         (!v.availableFrom ||
           (Date.parse(v.availableFrom) < Date.parse(v.availableUntil!) &&

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { Workspace, Send } from "./portal-types";
+import type { Workspace, Send, OwnedPost } from "./portal-types";
 import { Composer } from "./composer";
 import { Icon } from "../administration/shop-shell";
 const labels: Record<string, string> = {
@@ -16,23 +16,32 @@ const labels: Record<string, string> = {
 };
 export function PostList({ data, send }: { data: Workspace; send: Send }) {
   const [creating, setCreating] = useState(false),
+    [editing, setEditing] = useState<OwnedPost | null>(null),
     [notice, setNotice] = useState(""),
     [filter, setFilter] = useState(""),
     [busy, setBusy] = useState(false);
   const posts = data.mine ?? [];
-  if (creating)
+  if (creating || editing)
     return (
       <>
-        <button className="backLink" onClick={() => setCreating(false)}>
+        <button
+          className="backLink"
+          onClick={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+        >
           Back to my posts
         </button>
         <Composer
           data={data}
           send={send}
+          existing={editing ?? undefined}
           done={(message) => {
             setNotice(message);
             setFilter("");
             setCreating(false);
+            setEditing(null);
           }}
         />
       </>
@@ -84,6 +93,11 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
               {p.moderation_reason && <small>{p.moderation_reason}</small>}
             </div>
             <span className="statusPill">{labels[p.status] ?? p.status}</span>
+            {["DRAFT", "PUBLISHED"].includes(p.status) && !p.reserved && (
+              <button className="outlineAction" onClick={() => setEditing(p)}>
+                Edit
+              </button>
+            )}
             {p.status === "DRAFT" && (
               <button
                 disabled={busy}

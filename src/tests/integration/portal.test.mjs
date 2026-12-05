@@ -219,6 +219,49 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         }),
         (e) => e.status === 403,
       );
+      const { media: submittedMedia, ...editFields } = command;
+      assert.equal(submittedMedia.length, 2);
+      const edit = {
+        ...editFields,
+        operation: "edit-listing",
+        id: draft.id,
+        version: 1,
+        title: "Edited free desk",
+        draft: true,
+      };
+      await assert.rejects(
+        ops.execute(outsider.cookie, outsider.csrf, randomUUID(), edit),
+        (e) => e.status === 403,
+      );
+      const editKey = randomUUID();
+      const edited = await ops.execute(
+        seller.cookie,
+        seller.csrf,
+        editKey,
+        edit,
+      );
+      assert.deepEqual(
+        await ops.execute(seller.cookie, seller.csrf, editKey, edit),
+        edited,
+      );
+      await assert.rejects(
+        ops.execute(seller.cookie, seller.csrf, randomUUID(), edit),
+        (e) => e.status === 409,
+      );
+      const editedRow = (await ops.view(seller.cookie, "resident")).mine.find(
+        (row) => row.id === draft.id,
+      );
+      assert.equal(editedRow.version, 2);
+      assert.equal(editedRow.status, "DRAFT");
+      assert.equal(editedRow.title, "Edited free desk");
+      assert.equal(editedRow.media.length, 2);
+      assert.ok(
+        (await ops.media(seller.cookie, editedRow.media[0].id)).bytes.length,
+      );
+      await assert.rejects(
+        ops.media(outsider.cookie, editedRow.media[0].id),
+        (e) => e.status === 403,
+      );
       const settings = {
         operation: "community-settings",
         communityId: area.id,
@@ -237,7 +280,7 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         operation: "submit-draft",
         communityId: area.id,
         id: draft.id,
-        version: 1,
+        version: 2,
       });
       assert.equal(
         (
@@ -291,7 +334,7 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         operation: "retire-post",
         communityId: area.id,
         id: draft.id,
-        version: 1,
+        version: 2,
         action: "WITHDRAWN",
       });
       assert.equal(
@@ -409,6 +452,16 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         true,
       );
 
+      await assert.rejects(
+        execute(seller, {
+          ...editFields,
+          operation: "edit-listing",
+          id: listed.id,
+          version: 1,
+          title: "Reserved item edit",
+        }),
+        (e) => e.status === 409,
+      );
       const draftCommunity = await ops.execute(
         platformCookie,
         platformCsrf,

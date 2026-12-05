@@ -204,7 +204,10 @@ export class OperationsService {
           a.resident === scope
             ? (
                 await db.query(
-                  "SELECT id,title,status,version,price_amount,price_type,moderation_reason,created_at FROM listings WHERE community_id=$1 AND seller_id=$2 ORDER BY created_at DESC,id",
+                  `SELECT l.id,l.title,l.description,l.category_id,l.condition,l.status,l.version,l.price_amount,l.price_type,l.moderation_reason,l.available_from,l.available_until,l.collect_by,
+                    EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND h.expires_at>now()) AS reserved,
+                    COALESCE((SELECT json_agg(json_build_object('id',m.id,'type',m.content_type) ORDER BY m.position) FROM listing_media m WHERE m.listing_id=l.id AND m.version=l.version),'[]') AS media
+                    FROM listings l WHERE l.community_id=$1 AND l.seller_id=$2 ORDER BY l.created_at DESC,l.id`,
                   [scope, a.id],
                 )
               ).rows
@@ -234,8 +237,8 @@ export class OperationsService {
       const {
         rows: [file],
       } = await db.query(
-        `SELECT m.bytes,m.content_type FROM listing_media m JOIN listings l ON l.id=m.listing_id AND l.version=m.version JOIN categories cat ON cat.id=l.category_id AND cat.status='ACTIVE' JOIN communities c ON c.id=l.community_id AND c.status='ACTIVE' WHERE m.id=$1 AND ((l.status='PUBLISHED' AND l.community_id=$2) OR (l.status IN ('PUBLISHED','PENDING_REVIEW') AND l.community_id=ANY($3::uuid[])))`,
-        [id, a.resident, a.grants],
+        `SELECT m.bytes,m.content_type FROM listing_media m JOIN listings l ON l.id=m.listing_id AND l.version=m.version JOIN categories cat ON cat.id=l.category_id AND cat.status='ACTIVE' JOIN communities c ON c.id=l.community_id AND c.status='ACTIVE' WHERE m.id=$1 AND ((l.status='PUBLISHED' AND l.community_id=$2) OR (l.status='DRAFT' AND l.community_id=$2 AND l.seller_id=$4) OR (l.status IN ('PUBLISHED','PENDING_REVIEW') AND l.community_id=ANY($3::uuid[])))`,
+        [id, a.resident, a.grants, a.id],
       );
       if (!file) throw deny();
       return file;
@@ -264,6 +267,7 @@ export class OperationsService {
           cmd.operation === "notification-settings" ||
           cmd.operation === "suggest" ||
           cmd.operation === "submit" ||
+          cmd.operation === "edit-listing" ||
           cmd.operation === "submit-draft" ||
           cmd.operation === "retire-post";
         if (
@@ -548,47 +552,101 @@ export class OperationsService {
         if (!result.rowCount) throw conflict();
         return a.id;
       }
+      case "edit-listing":
       case "submit": {
         const cat = await db.query(
           "SELECT id FROM categories WHERE id=$1 AND community_id=$2 AND status='ACTIVE' FOR SHARE",
           [cmd.categoryId, cmd.communityId],
         );
         if (!cat.rowCount) throw conflict();
-        const files = cmd.media ?? [{ kind: "image", data: cmd.photo! }];
+        const files =
+          cmd.media ?? (cmd.photo ? [{ kind: "image", data: cmd.photo }] : []);
+        const values = [
+          cmd.communityId,
+          a.id,
+          cmd.categoryId,
+          cmd.title,
+          cmd.description,
+          cmd.condition,
+          cmd.priceType,
+          cmd.amount,
+          cmd.draft ?? false,
+          cmd.availableFrom ?? null,
+          cmd.availableUntil ?? null,
+          cmd.collectBy ?? null,
+        ];
+        if (cmd.operation === "edit-listing") {
+          const locked = await db.query(
+            "SELECT FROM listings WHERE id=$1 AND community_id=$2 AND seller_id=$3 AND version=$4 AND status IN ('PUBLISHED','DRAFT') FOR UPDATE",
+            [cmd.id, cmd.communityId, a.id, cmd.version],
+          );
+          if (!locked.rowCount) throw conflict();
+          if (
+            (
+              await db.query(
+                "SELECT FROM listing_reservations WHERE listing_id=$1 AND status='ACTIVE' AND expires_at>clock_timestamp()",
+                [cmd.id],
+              )
+            ).rowCount
+          )
+            throw new ConflictException(
+              "This listing has an active reservation.",
+            );
+        }
         const {
           rows: [item],
-        } = await db.query(
-          `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by)
+        } =
+          cmd.operation === "edit-listing"
+            ? await db.query(
+                `UPDATE listings l SET title=$4,description=$5,category_id=$3,condition=$6,price_type=$7,price_amount=$8,
+            available_from=$10,available_until=$11,collect_by=$12,moderation_reason=NULL,version=l.version+1,
+            status=CASE WHEN l.status='PUBLISHED' THEN 'PENDING_REVIEW' WHEN $9::boolean THEN 'DRAFT'
+            WHEN cm.post_approval='AUTO' OR (cm.post_approval='HYBRID' AND cm.auto_category_id=$3::uuid AND $8::numeric<=cm.auto_price_limit)
+            THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END
+            FROM communities cm WHERE l.id=$13 AND cm.id=l.community_id AND l.community_id=$1 AND l.seller_id=$2 RETURNING l.*`,
+                [...values, cmd.id],
+              )
+            : await db.query(
+                `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by)
  SELECT $1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN 'DRAFT'
   WHEN post_approval='AUTO' OR (post_approval='HYBRID' AND auto_category_id=$3::uuid AND $8::numeric<=auto_price_limit)
   THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END,$10,$11,$12 FROM communities WHERE id=$1 RETURNING *`,
-          [
-            cmd.communityId,
-            a.id,
-            cmd.categoryId,
-            cmd.title,
-            cmd.description,
-            cmd.condition,
-            cmd.priceType,
-            cmd.amount,
-            cmd.draft ?? false,
-            cmd.availableFrom ?? null,
-            cmd.availableUntil ?? null,
-            cmd.collectBy ?? null,
-          ],
-        );
+                values,
+              );
         await db.query(
-          "INSERT INTO listing_revisions(listing_id,version,snapshot) VALUES($1,1,$2)",
-          [item.id, item],
+          "INSERT INTO listing_revisions(listing_id,version,snapshot) VALUES($1,$2,$3)",
+          [item.id, item.version, item],
         );
+        if (cmd.operation === "edit-listing") {
+          if (!files.length) {
+            const copied = await db.query(
+              "INSERT INTO listing_media(listing_id,version,bytes,content_type,position) SELECT listing_id,$2,bytes,content_type,position FROM listing_media WHERE listing_id=$1 AND version=$3",
+              [item.id, item.version, cmd.version],
+            );
+            if (!copied.rowCount)
+              throw new ConflictException(
+                "Upload a cover photo to save this listing.",
+              );
+          }
+          await db.query(
+            "UPDATE listing_reservations SET status='CANCELLED' WHERE listing_id=$1 AND status='REQUESTED'",
+            [item.id],
+          );
+        }
         for (const [position, file] of files.entries()) {
           const video = file.kind === "video";
           const bytes = video
             ? await videoBytes(file.data)
             : await imageBytes(file.data);
           await db.query(
-            "INSERT INTO listing_media(listing_id,version,bytes,content_type,position) VALUES($1,1,$2,$3,$4)",
-            [item.id, bytes, video ? "video/mp4" : "image/webp", position],
+            "INSERT INTO listing_media(listing_id,version,bytes,content_type,position) VALUES($1,$2,$3,$4,$5)",
+            [
+              item.id,
+              item.version,
+              bytes,
+              video ? "video/mp4" : "image/webp",
+              position,
+            ],
           );
         }
         return item.id;
