@@ -462,6 +462,93 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         }),
         (e) => e.status === 409,
       );
+
+      const proposeChange = {
+        appointmentId: appointment.id,
+        startsAt: minutes(205),
+        endsAt: minutes(235),
+        reason: "Synthetic schedule change",
+      };
+      await assert.rejects(
+        deal(otherBuyer, "request-appointment-change", proposeChange),
+        (e) => e.status === 403,
+      );
+      await deal(buyer, "request-appointment-change", proposeChange);
+      let change = (await ops.conversations(seller.cookie))
+        .appointmentChanges[0];
+      await assert.rejects(
+        deal(buyer, "respond-appointment-change", {
+          id: change.id,
+          decision: "ACCEPT",
+        }),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        deal(buyer, "request-appointment-change", {
+          ...proposeChange,
+          endsAt: minutes(250),
+        }),
+        (e) => e.status === 409,
+      );
+      await deal(seller, "respond-appointment-change", {
+        id: change.id,
+        decision: "DECLINE",
+      });
+      assert.deepEqual(
+        (await ops.conversations(buyer.cookie)).appointments[0].starts_at,
+        appointment.starts_at,
+      );
+      await deal(buyer, "request-appointment-change", proposeChange);
+      change = (await ops.conversations(seller.cookie)).appointmentChanges[0];
+      await execute(otherBuyer, {
+        operation: "propose-appointment",
+        conversationId: otherThread.id,
+        kind: "INSPECTION",
+        startsAt: minutes(225),
+        endsAt: minutes(255),
+      });
+      const conflicting = (await ops.conversations(otherBuyer.cookie))
+        .appointments[0];
+      await execute(seller, {
+        operation: "respond-appointment",
+        conversationId: otherThread.id,
+        id: conflicting.id,
+        decision: "ACCEPT",
+      });
+      await assert.rejects(
+        deal(seller, "respond-appointment-change", {
+          id: change.id,
+          decision: "ACCEPT",
+        }),
+        (e) => e.status === 409,
+      );
+      assert.deepEqual(
+        (await ops.conversations(buyer.cookie)).appointments[0].starts_at,
+        appointment.starts_at,
+      );
+      await deal(buyer, "respond-appointment-change", {
+        id: change.id,
+        decision: "CANCEL",
+      });
+      const replacement = {
+        ...proposeChange,
+        startsAt: minutes(140),
+        endsAt: minutes(175),
+      };
+      await deal(buyer, "request-appointment-change", replacement);
+      change = (await ops.conversations(seller.cookie)).appointmentChanges[0];
+      await deal(seller, "respond-appointment-change", {
+        id: change.id,
+        decision: "ACCEPT",
+      });
+      assert.deepEqual(
+        (await ops.conversations(buyer.cookie)).appointments[0].starts_at,
+        new Date(replacement.startsAt),
+      );
+      assert.equal(
+        (await ops.conversations(buyer.cookie)).appointmentChanges.length,
+        0,
+      );
       const draftCommunity = await ops.execute(
         platformCookie,
         platformCsrf,

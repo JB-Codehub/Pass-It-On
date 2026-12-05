@@ -517,3 +517,55 @@ When("an edit of the published listing returns to review", async function () {
     .getByRole("button", { name: "Publish", exact: true })
     .waitFor({ state: "hidden" });
 });
+
+Then(
+  "the confirmed appointment changes only when the seller accepts a new time",
+  async function () {
+    const buyer = this.buyer,
+      seller = this.seller;
+    await buyer
+      .getByRole("button", { name: "Appointment", exact: true })
+      .click();
+    await seller
+      .getByRole("button", { name: "Appointment", exact: true })
+      .click();
+    const row = (page) =>
+      page.locator(".demoRow").filter({ hasText: "CONFIRMED" });
+    const original = await row(buyer).locator("small").first().innerText();
+    await row(buyer)
+      .getByRole("button", { name: "Reschedule", exact: true })
+      .click();
+    function dateTime(minutes) {
+      const now = new Date(Date.now() + minutes * 60000);
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    }
+    await buyer.getByLabel("New start time").fill(dateTime(200));
+    await buyer.getByLabel("New end time").fill(dateTime(235));
+    await buyer
+      .getByLabel("Reason (optional)")
+      .fill("Synthetic schedule change");
+    await buyer.getByRole("button", { name: "Send proposed time" }).click();
+    await seller.getByRole("heading", { name: "Proposed new time" }).waitFor();
+    assert.equal(
+      await row(seller).locator("small").first().innerText(),
+      original,
+    );
+    await seller.getByRole("button", { name: "Accept new time" }).click();
+    await seller
+      .getByRole("heading", { name: "Proposed new time" })
+      .waitFor({ state: "hidden" });
+    await buyer
+      .getByRole("heading", { name: "Proposed new time" })
+      .waitFor({ state: "hidden" });
+    assert.notEqual(
+      await row(buyer).locator("small").first().innerText(),
+      original,
+    );
+    assert.equal(
+      await row(seller).locator("small").first().innerText(),
+      await row(buyer).locator("small").first().innerText(),
+    );
+  },
+);

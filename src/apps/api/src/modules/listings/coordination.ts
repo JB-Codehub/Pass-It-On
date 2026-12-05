@@ -46,6 +46,81 @@ export async function coordinate(
     );
     return conversation;
   }
+  if (cmd.operation === "request-appointment-change") {
+    const {
+      rows: [appointment],
+    } = await db.query(
+      `SELECT id,kind FROM listing_appointments WHERE id=$1 AND conversation_id=$2
+      AND status='CONFIRMED' AND starts_at>clock_timestamp() AND
+      (starts_at<>$3::timestamptz OR ends_at<>$4::timestamptz)`,
+      [cmd.appointmentId, conversation, cmd.startsAt, cmd.endsAt],
+    );
+    if (!appointment) throw unavailable();
+    await lockParticipants(db, thread);
+    await assertSlot(
+      db,
+      thread,
+      appointment.id,
+      { startsAt: cmd.startsAt, endsAt: cmd.endsAt, kind: appointment.kind },
+      appointment.id,
+    );
+    await db.query(
+      "UPDATE listing_appointment_changes SET status='CANCELLED' WHERE appointment_id=$1 AND status='PENDING' AND starts_at<=clock_timestamp()",
+      [appointment.id],
+    );
+    const pending = await db.query(
+      "INSERT INTO listing_appointment_changes(appointment_id,requested_by,starts_at,ends_at,reason) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
+      [appointment.id, user, cmd.startsAt, cmd.endsAt, cmd.reason || null],
+    );
+    if (!pending.rowCount)
+      throw new ConflictException(
+        "There is already a proposed change for this appointment.",
+      );
+    return conversation;
+  }
+  if (cmd.operation === "respond-appointment-change") {
+    const {
+      rows: [change],
+    } = await db.query(
+      `SELECT r.appointment_id,r.requested_by,r.starts_at,r.ends_at,a.kind
+      FROM listing_appointment_changes r JOIN listing_appointments a ON a.id=r.appointment_id
+      WHERE r.id=$1 AND a.conversation_id=$2 AND a.status='CONFIRMED' AND a.starts_at>clock_timestamp()
+      AND r.status='PENDING' AND r.starts_at>clock_timestamp()`,
+      [cmd.id, conversation],
+    );
+    if (!change) throw unavailable();
+    if ((cmd.decision === "CANCEL") !== (change.requested_by === user))
+      throw new ForbiddenException();
+    if (cmd.decision === "ACCEPT") {
+      await lockParticipants(db, thread);
+      await assertSlot(
+        db,
+        thread,
+        change.appointment_id,
+        {
+          startsAt: change.starts_at,
+          endsAt: change.ends_at,
+          kind: change.kind,
+        },
+        change.appointment_id,
+      );
+      const updated = await db.query(
+        "UPDATE listing_appointments SET starts_at=$2,ends_at=$3 WHERE id=$1 AND starts_at>clock_timestamp()",
+        [change.appointment_id, change.starts_at, change.ends_at],
+      );
+      if (!updated.rowCount) throw unavailable();
+    }
+    const outcome = {
+      ACCEPT: "ACCEPTED",
+      DECLINE: "DECLINED",
+      CANCEL: "CANCELLED",
+    }[cmd.decision];
+    await db.query(
+      "UPDATE listing_appointment_changes SET status=$2 WHERE id=$1",
+      [cmd.id, outcome],
+    );
+    return conversation;
+  }
   if (cmd.operation === "respond-appointment") {
     if (cmd.decision === "ACCEPT") {
       await lockParticipants(db, thread);
@@ -65,6 +140,11 @@ export async function coordinate(
       [cmd.id, conversation, user, next],
     );
     if (!r.rowCount) throw unavailable();
+    if (cmd.decision === "CANCEL")
+      await db.query(
+        "UPDATE listing_appointment_changes SET status='CANCELLED' WHERE appointment_id=$1 AND status='PENDING'",
+        [cmd.id],
+      );
     return conversation;
   }
   if (cmd.operation === "respond-reservation") {
@@ -154,7 +234,8 @@ async function assertSlot(
   db: PoolClient,
   thread: Participants,
   id: string | null,
-  proposal?: { startsAt: string; endsAt: string; kind: string },
+  proposal?: { startsAt: string | Date; endsAt: string | Date; kind: string },
+  ignoredAppointment: string | null = null,
 ) {
   const slot =
     proposal ??
@@ -171,7 +252,7 @@ async function assertSlot(
   AND ($5::timestamptz IS NULL OR $2 <= $5)
   AND ($6='INSPECTION' OR EXISTS(SELECT FROM listing_reservations h WHERE h.conversation_id=$7 AND h.status='ACTIVE' AND h.expires_at >= $2))
   AND NOT EXISTS (SELECT FROM listing_appointments a JOIN listing_conversations t ON t.id=a.conversation_id
-   WHERE a.status='CONFIRMED' AND a.starts_at<$2 AND a.ends_at>$1 AND (t.buyer_id=ANY($8::uuid[]) OR t.seller_id=ANY($8::uuid[])))`,
+   WHERE a.status='CONFIRMED' AND ($9::uuid IS NULL OR a.id<>$9) AND a.starts_at<$2 AND a.ends_at>$1 AND (t.buyer_id=ANY($8::uuid[]) OR t.seller_id=ANY($8::uuid[])))`,
     [
       slot.startsAt,
       slot.endsAt,
@@ -181,6 +262,7 @@ async function assertSlot(
       slot.kind,
       thread.id,
       [thread.buyer_id, thread.seller_id],
+      ignoredAppointment,
     ],
   );
   if (!result.rowCount) throw unavailable();
@@ -210,7 +292,7 @@ export async function inbox(db: PoolClient, community: string, user: string) {
   ).rows;
   const appointments = (
     await db.query(
-      `SELECT id,conversation_id,kind,starts_at,ends_at,status,proposed_by=$2 AS mine
+      `SELECT id,conversation_id,kind,starts_at,ends_at,status,proposed_by=$2 AS mine,starts_at>now() AS upcoming
  FROM listing_appointments WHERE conversation_id=ANY($1::uuid[]) ORDER BY starts_at`,
       [ids, user],
     )
@@ -223,5 +305,15 @@ export async function inbox(db: PoolClient, community: string, user: string) {
       [ids],
     )
   ).rows;
-  return { threads, messages, appointments, reservations };
+  const appointmentChanges = (
+    await db.query(
+      `SELECT r.id,r.appointment_id,a.conversation_id,r.starts_at,r.ends_at,
+    r.reason,r.status,r.requested_by=$2 AS mine
+    FROM listing_appointment_changes r JOIN listing_appointments a ON a.id=r.appointment_id
+    WHERE a.conversation_id=ANY($1::uuid[]) AND a.status='CONFIRMED' AND a.starts_at>now() AND r.status='PENDING' AND r.starts_at>now()
+    ORDER BY r.created_at DESC`,
+      [ids, user],
+    )
+  ).rows;
+  return { threads, messages, appointments, reservations, appointmentChanges };
 }

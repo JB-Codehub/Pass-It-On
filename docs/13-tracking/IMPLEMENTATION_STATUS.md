@@ -55,3 +55,7 @@ The invitation dialog opens the QR and registration URL immediately after creati
 ## Listing revision editing
 
 Approved residents can reopen their drafts and published listings in My posts, preserve or replace media, and edit the listing fields. Published edits become a new revision awaiting moderation. Active reservations block edits. The original versions remain available to audit processes.
+
+## Appointment rescheduling
+
+An appointment participant can propose a new time on an upcoming confirmed booking. The other participant can accept or decline it. The proposer can withdraw it. The original appointment remains confirmed until acceptance. The server rechecks availability, other bookings, and pickup reservation validity before moving the slot.

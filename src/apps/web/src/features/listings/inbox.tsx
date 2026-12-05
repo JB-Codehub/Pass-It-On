@@ -36,6 +36,16 @@ type Appointment = {
   ends_at: string;
   status: string;
   mine: boolean;
+  upcoming: boolean;
+};
+type AppointmentChange = {
+  id: string;
+  appointment_id: string;
+  conversation_id: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+  mine: boolean;
 };
 type Reservation = {
   id: string;
@@ -48,6 +58,7 @@ type InboxData = {
   threads: Thread[];
   messages: Message[];
   appointments: Appointment[];
+  appointmentChanges?: AppointmentChange[];
   reservations: Reservation[];
 };
 type Mode = "Chat" | "Appointment" | "Reservation";
@@ -280,20 +291,32 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                         </button>
                       </>
                     )}
-                    {["PROPOSED", "CONFIRMED"].includes(a.status) && (
-                      <button
-                        className="outlineAction"
-                        disabled={busy}
-                        onClick={() =>
-                          action({
-                            operation: "respond-appointment",
-                            id: a.id,
-                            decision: "CANCEL",
-                          })
-                        }
-                      >
-                        Cancel appointment
-                      </button>
+                    {a.upcoming &&
+                      ["PROPOSED", "CONFIRMED"].includes(a.status) && (
+                        <button
+                          className="outlineAction"
+                          disabled={busy}
+                          onClick={() =>
+                            action({
+                              operation: "respond-appointment",
+                              id: a.id,
+                              decision: "CANCEL",
+                            })
+                          }
+                        >
+                          Cancel appointment
+                        </button>
+                      )}
+                    {a.upcoming && a.status === "CONFIRMED" && (
+                      <RescheduleControls
+                        appointment={a}
+                        pending={result.data?.appointmentChanges?.find(
+                          (change) => change.appointment_id === a.id,
+                        )}
+                        canRequest={thread.status === "PUBLISHED"}
+                        busy={busy}
+                        send={action}
+                      />
                     )}
                   </div>
                 ))}
@@ -406,5 +429,138 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
         </div>
       )}
     </section>
+  );
+}
+
+function RescheduleControls({
+  appointment,
+  pending,
+  canRequest,
+  busy,
+  send,
+}: {
+  appointment: Appointment;
+  pending?: AppointmentChange;
+  canRequest: boolean;
+  busy: boolean;
+  send: (command: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const [editing, setEditing] = useState(false),
+    [error, setError] = useState("");
+  if (pending) {
+    function respond(decision: "ACCEPT" | "DECLINE" | "CANCEL") {
+      return send({
+        operation: "respond-appointment-change",
+        id: pending?.id,
+        decision,
+      });
+    }
+    return (
+      <div className="appointmentChange">
+        <h3>Proposed new time</h3>
+        <p>
+          {displayTime(pending.starts_at)} to {displayTime(pending.ends_at)}
+        </p>
+        {pending.reason && <p>{pending.reason}</p>}
+        <small>
+          The current appointment remains confirmed until the change is
+          accepted.
+        </small>
+        <div className="formActions">
+          {pending.mine ? (
+            <button
+              className="outlineAction"
+              disabled={busy}
+              onClick={() => respond("CANCEL")}
+            >
+              Withdraw request
+            </button>
+          ) : (
+            <>
+              <button
+                disabled={busy || !canRequest}
+                onClick={() => respond("ACCEPT")}
+              >
+                Accept new time
+              </button>
+              <button
+                className="outlineAction"
+                disabled={busy}
+                onClick={() => respond("DECLINE")}
+              >
+                Decline change
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (!canRequest) return null;
+  if (!editing)
+    return (
+      <button
+        className="outlineAction"
+        disabled={busy}
+        onClick={() => setEditing(true)}
+      >
+        Reschedule
+      </button>
+    );
+  return (
+    <form
+      className="dealForm appointmentChange"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const start = new Date(String(fields.get("start"))),
+          end = new Date(String(fields.get("end")));
+        if (
+          !Number.isFinite(start.getTime()) ||
+          !Number.isFinite(end.getTime()) ||
+          start.getTime() >= end.getTime()
+        ) {
+          setError("Choose an end time after the start time.");
+          return;
+        }
+        setError("");
+        if (
+          await send({
+            operation: "request-appointment-change",
+            appointmentId: appointment.id,
+            startsAt: start.toISOString(),
+            endsAt: end.toISOString(),
+            reason: fields.get("reason"),
+          })
+        )
+          setEditing(false);
+      }}
+    >
+      <h3>Propose a new time</h3>
+      <label>
+        New start time
+        <input type="datetime-local" name="start" required />
+      </label>
+      <label>
+        New end time
+        <input type="datetime-local" name="end" required />
+      </label>
+      <label>
+        Reason (optional)
+        <input name="reason" maxLength={400} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div className="formActions">
+        <button disabled={busy}>Send proposed time</button>
+        <button
+          type="button"
+          className="outlineAction"
+          disabled={busy}
+          onClick={() => setEditing(false)}
+        >
+          Back
+        </button>
+      </div>
+    </form>
   );
 }

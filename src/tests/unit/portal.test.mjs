@@ -137,3 +137,23 @@ test("AC-FRM-019 validates versioned edits and permits retaining existing media"
     false,
   );
 });
+
+test("AC-FRM-030 requires a scoped appointment and two valid instants for a reschedule", () => {
+  const change = {
+    operation: "request-appointment-change",
+    communityId: scope,
+    conversationId: randomUUID(),
+    appointmentId: randomUUID(),
+    startsAt: "2034-08-18T09:00:00Z",
+    endsAt: "2034-08-18T10:00:00Z",
+  };
+  assert.equal(commands.safeParse(change).success, true);
+  assert.equal(
+    commands.safeParse({ ...change, endsAt: undefined }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...change, reason: "a".repeat(401) }).success,
+    false,
+  );
+});

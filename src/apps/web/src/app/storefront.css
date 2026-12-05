@@ -1262,3 +1262,22 @@ a.communityCard:hover {
     font-size: 1.15rem;
   }
 }
+
+.demoRow .appointmentChange {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #f7faf4;
+  box-sizing: border-box;
+}
+.appointmentChange .formActions {
+  margin-top: 8px;
+}
+.appointmentChange p {
+  margin: 5px 0;
+}
+.appointmentChange input {
+  min-width: 0;
+}

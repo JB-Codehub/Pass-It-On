@@ -26,6 +26,18 @@ export const coordination = [
   response.extend({ operation: z.literal("respond-appointment") }).strict(),
   thread
     .extend({
+      operation: z.literal("request-appointment-change"),
+      appointmentId: z.uuid(),
+      startsAt: z.iso.datetime(),
+      endsAt: z.iso.datetime(),
+      reason: z.string().trim().max(400).optional(),
+    })
+    .strict(),
+  response
+    .extend({ operation: z.literal("respond-appointment-change") })
+    .strict(),
+  thread
+    .extend({
       operation: z.literal("request-reservation"),
       amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
       agree: z.literal(true),

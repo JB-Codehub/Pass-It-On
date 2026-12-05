@@ -1,5 +1,5 @@
 Feature: Residents share approved items in their community
-  @AC-FRM-019-01 @AC-FRM-027-01 @AC-APT-001 @AC-TXN-001 @AC-LST-001 @AC-CAT-001 @AC-FRM-040 @AC-FRM-044 @AC-FRM-046 @AC-FRM-008
+  @AC-FRM-019-01 @AC-FRM-027-01 @AC-APT-001 @AC-FRM-030-01 @AC-TXN-001 @AC-LST-001 @AC-CAT-001 @AC-FRM-040 @AC-FRM-044 @AC-FRM-046 @AC-FRM-008
   Scenario: Moderate, publish and browse a listing with photos and video
     Given I sign in with the local development administrator account
     When I create a community from the Community tab
@@ -15,6 +15,7 @@ Feature: Residents share approved items in their community
     And a guest cannot access its media
     When the buyer messages the seller and proposes an inspection
     Then the seller can confirm the appointment and reservation
+    And the confirmed appointment changes only when the seller accepts a new time
     When the seller changes their profile image
     Then their new avatar survives a reload
     When staff adds a cleared provider, a service offer and an announcement
