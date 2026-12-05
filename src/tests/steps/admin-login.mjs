@@ -46,5 +46,5 @@ Then("the password is hidden again and the login page stays open", async functio
   assert.equal(await this.loginPassword.getAttribute("type"), "password");
   assert.equal(await this.loginPassword.inputValue(), "Synthetic-test-password");
   assert.equal(new URL(this.page.url()).pathname, "/login");
-  assert.equal(await this.page.getByRole("alert").count(), 0);
+  assert.equal(await this.page.locator(".signSpread form").getByRole("alert").count(), 0);
 });

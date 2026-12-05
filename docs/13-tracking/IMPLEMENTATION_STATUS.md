@@ -39,3 +39,7 @@ Community management and QR settings are accessed from Community. Listing availa
 ## Publishing and notifications
 
 Providers, Services and Announcements each have a community-scoped list and add form. Service CRUD includes draft, activate, deactivate and archive. Announcements include draft, publication window, pinning, optional notice and archive. The in-app notification center records read state and preferences for announcements, chat, appointments and reservations. Push delivery and quiet hours remain planned. Migration 008 supports the demo. The GitHub CI and Vercel demo workflow are documented in the architecture guide.
+
+## Login visibility control
+
+The sign-in password is masked by default. A keyboard-accessible eye button inside the field toggles visibility while preserving the entered value. The hosted login was checked at 390 and 1440 pixels. The added browser scenario covers masking, keyboard reveal and hiding without submitting the login form.
