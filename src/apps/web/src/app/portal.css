@@ -15,10 +15,29 @@
 .signSpread > div {
   padding: clamp(18px, 4vw, 60px);
 }
-.quietControl {
+.loginPassword label {
+  margin-bottom: 6px;
+}
+.loginPasswordInput {
+  position: relative;
+}
+.loginPasswordInput input {
+  padding-inline-end: 52px;
+}
+.loginPasswordInput input::-ms-reveal {
+  display: none;
+}
+.loginPasswordToggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 1px;
+  width: 44px;
+  padding: 0;
   background: transparent;
   color: var(--ink);
-  text-decoration: underline;
+}
+.loginPasswordToggle:hover {
+  background: var(--sand);
 }
 .signSpread form > button:last-child {
   display: block;

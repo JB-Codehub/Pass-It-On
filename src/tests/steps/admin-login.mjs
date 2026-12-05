@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { Given, When, Then } from '@cucumber/cucumber';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -21,4 +22,29 @@ When('I create a community from the Community tab', async function(){
 Then('the new community can issue a resident invitation',async function(){
  await this.page.getByRole('heading',{name:this.communityName}).waitFor();
  await this.page.getByRole('button',{name:'Invite resident'}).click();await this.page.getByRole('link',{name:'Open resident invitation'}).waitFor();
+});
+
+
+Given("I open the login page with a sample password", async function () {
+  await this.page.setViewportSize({ width: 390, height: 844 });
+  await this.page.goto("/login");
+  this.loginPassword = this.page.getByLabel("Password", { exact: true });
+  await this.loginPassword.fill("Synthetic-test-password");
+  assert.equal(await this.loginPassword.getAttribute("type"), "password");
+});
+When("I use the inline password visibility control", async function () {
+  const show = this.page.getByRole("button", { name: "Show password" });
+  const [field, button] = await Promise.all([this.loginPassword.boundingBox(), show.boundingBox()]);
+  assert.ok(field && button && button.x >= field.x + field.width / 2 && button.x + button.width <= field.x + field.width);
+  await show.focus();
+  await this.page.keyboard.press("Enter");
+  assert.equal(await this.loginPassword.getAttribute("type"), "text");
+  assert.equal(await this.loginPassword.inputValue(), "Synthetic-test-password");
+});
+Then("the password is hidden again and the login page stays open", async function () {
+  await this.page.getByRole("button", { name: "Hide password" }).click();
+  assert.equal(await this.loginPassword.getAttribute("type"), "password");
+  assert.equal(await this.loginPassword.inputValue(), "Synthetic-test-password");
+  assert.equal(new URL(this.page.url()).pathname, "/login");
+  assert.equal(await this.page.getByRole("alert").count(), 0);
 });
