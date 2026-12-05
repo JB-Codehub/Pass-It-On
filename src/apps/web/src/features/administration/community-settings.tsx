@@ -209,7 +209,7 @@ export function CommunityForm({
       )}
       {error && <p role="alert">{error}</p>}
       <button disabled={isSubmitting}>
-        {create ? "Create community" : "Save community settings"}
+        {create ? "Save draft" : "Save community settings"}
       </button>
     </form>
   );

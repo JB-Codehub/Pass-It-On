@@ -4,13 +4,9 @@ import type { Workspace, Send } from "../listings/portal-types";
 export function CommunityPanel({
   data,
   send,
-  staff,
-  adminOnly = false,
 }: {
   data: Workspace;
   send: Send;
-  staff: boolean;
-  adminOnly?: boolean;
 }) {
   const [notice, setNotice] = useState("");
   const [adminLink, setAdminLink] = useState(""),
@@ -37,16 +33,24 @@ export function CommunityPanel({
         ),
         (b) => b.toString(16).padStart(2, "0"),
       ).join("");
-      if (
-        await send({
-          operation: "invite-admin",
-          communityId: data.scope,
-          name: fields.get("name"),
-          phone: String(fields.get("phone")).replace(/[ ()-]/g, ""),
-          tokenHash,
-        })
-      ) {
-        setAdminLink(location.origin + "/join/" + adminToken.current);
+      const result = await send({
+        operation: "invite-admin",
+        communityId: data.scope,
+        name: fields.get("name"),
+        phone: String(fields.get("phone")).replace(/[ ()-]/g, ""),
+        tokenHash,
+      });
+      if (result) {
+        setAdminLink(
+          result.invitationIssued
+            ? location.origin + "/join/" + adminToken.current
+            : "",
+        );
+        setNotice(
+          result.invitationIssued
+            ? "Invitation created. Share the activation link with the administrator."
+            : "Community admin access granted to this account.",
+        );
         adminToken.current = "";
         form.reset();
       }
@@ -54,86 +58,50 @@ export function CommunityPanel({
       setInviting(false);
     }
   }
-  async function save(e: React.FormEvent<HTMLFormElement>, operation: string) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    if (await send({ operation, communityId: data.scope, ...values })) {
-      form.reset();
-      setNotice("Saved to this community.");
-    }
-  }
-  if (!data.scope) return <p>Select a managed community to continue.</p>;
+  if (
+    !data.scope ||
+    data.communities.find((c) => c.id === data.scope)?.status === "DRAFT"
+  )
+    return <p>Select an active community to continue.</p>;
   return (
     <section className="communityTools">
-      <h2>Community desk</h2>
-      {staff && (
+      <h2>Administrators</h2>
+      {data.administrators?.map((a) => (
+        <div className="demoRow" key={a.id}>
+          <strong>{a.name}</strong>
+        </div>
+      ))}
+      {data.platform && (
         <>
-          {adminOnly && (
-            <details>
-              <summary>Administrators</summary>
-              {data.administrators?.map((a) => (
-                <p key={a.id}>{a.name}</p>
-              ))}
-              {data.platform && (
-                <section>
-                  <h3>Invite a new administrator</h3>
-                  <form onSubmit={inviteAdmin}>
-                    <label>
-                      Full name
-                      <input name="name" required maxLength={100} />
-                    </label>
-                    <label>
-                      Phone with country code
-                      <input name="phone" type="tel" required maxLength={40} />
-                    </label>
-                    <label>
-                      Role
-                      <input value="Community Admin" readOnly />
-                    </label>
-                    <label>
-                      Community
-                      <input
-                        value={
-                          data.communities.find((c) => c.id === data.scope)
-                            ?.name ?? ""
-                        }
-                        readOnly
-                      />
-                    </label>
-                    <button disabled={inviting}>Create admin invitation</button>
-                  </form>
-                  {adminLink && (
-                    <p>
-                      <a href={adminLink}>Open admin activation link</a>
-                    </p>
-                  )}
-                </section>
-              )}
-              {data.platform && (
-                <form onSubmit={(e) => save(e, "grant")}>
-                  <label>
-                    Approved resident
-                    <select
-                      aria-label="Approved resident"
-                      required
-                      name="memberId"
-                      defaultValue=""
-                    >
-                      <option value="">Select a resident</option>
-                      {data.members
-                        .filter((m) => m.status === "APPROVED")
-                        .map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <button>Assign community admin</button>
-                </form>
-              )}
-            </details>
+          <form className="publishForm" onSubmit={inviteAdmin}>
+            <h3>Add a community administrator</h3>
+            <label>
+              Full name
+              <input name="name" required maxLength={100} />
+            </label>
+            <label>
+              Phone with country code
+              <input name="phone" type="tel" required maxLength={40} />
+            </label>
+            <label>
+              Role
+              <input value="Community Admin" readOnly />
+            </label>
+            <label>
+              Community
+              <input
+                value={
+                  data.communities.find((c) => c.id === data.scope)?.name ?? ""
+                }
+                readOnly
+              />
+            </label>
+            <button disabled={inviting}>Add administrator</button>
+          </form>
+          {adminLink && (
+            <p>
+              <a href={adminLink}>Open admin activation link</a>
+            </p>
           )}
         </>
       )}

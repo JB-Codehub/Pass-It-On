@@ -118,7 +118,10 @@ export function Shell({
           >
             {!data.scope && <option value="">Choose community</option>}
             {data.communities
-              .filter((c) => c.canManage || c.id === data.scope)
+              .filter(
+                (c) =>
+                  (c.canManage && c.status !== "DRAFT") || c.id === data.scope,
+              )
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

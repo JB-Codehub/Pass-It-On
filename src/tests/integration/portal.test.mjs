@@ -409,6 +409,68 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         true,
       );
 
+      const draftCommunity = await ops.execute(
+        platformCookie,
+        platformCsrf,
+        randomUUID(),
+        {
+          operation: "community",
+          name: "A draft community",
+          slug: "a-draft-community",
+          city: "Dubai",
+        },
+      );
+      const draftWorkspace = await ops.view(
+        platformCookie,
+        "admin",
+        draftCommunity.id,
+      );
+      assert.equal(
+        draftWorkspace.communities.find((c) => c.id === draftCommunity.id)
+          .status,
+        "DRAFT",
+      );
+      await assert.rejects(
+        ops.execute(platformCookie, platformCsrf, randomUUID(), {
+          operation: "invite",
+          communityId: draftCommunity.id,
+          tokenHash: "a".repeat(64),
+        }),
+        (e) => e.status === 403,
+      );
+      const activateCommand = {
+        operation: "activate-community",
+        communityId: draftCommunity.id,
+        id: draftCommunity.id,
+        version: 1,
+      };
+      await ops.execute(
+        platformCookie,
+        platformCsrf,
+        randomUUID(),
+        activateCommand,
+      );
+      assert.equal(
+        (
+          await ops.view(platformCookie, "admin", draftCommunity.id)
+        ).communities.find((c) => c.id === draftCommunity.id).status,
+        "ACTIVE",
+      );
+      const newCategory = await execute(seller, {
+        operation: "suggest",
+        name: "New synthetic category",
+      });
+      const matching = (
+        await ops.view(seller.cookie, "resident")
+      ).categories.find((c) => c.id === newCategory.id);
+      assert.equal(matching.status, "ACTIVE");
+      assert.deepEqual(
+        await execute(seller, {
+          operation: "suggest",
+          name: "NEW synthetic CATEGORY",
+        }),
+        newCategory,
+      );
       const staff = { cookie: platformCookie, csrf: platformCsrf };
       const announcement = {
         operation: "announce",

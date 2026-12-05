@@ -62,6 +62,8 @@ export interface Workspace {
     slug: string;
     city?: string;
     cover?: string | null;
+    status?: string;
+    version?: number;
     canManage: boolean;
   }[];
   members: Review[];
@@ -109,4 +111,4 @@ export interface Workspace {
 }
 export type Send = (
   body: Record<string, unknown>,
-) => Promise<{ id: string } | undefined>;
+) => Promise<{ id: string; invitationIssued?: boolean } | undefined>;

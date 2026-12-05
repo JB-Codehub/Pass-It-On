@@ -19,9 +19,28 @@ import { z } from "zod";
 import type { PoolClient } from "pg";
 import { RegistrationService } from "./registration.service";
 import { digest, sessionHash } from "./login.service";
+export function demoPasswordStaffEnabled() {
+  if (
+    process.env.PIO_DB_ENV !== "staging" ||
+    process.env.DEMO_ALLOW_PASSWORD_STAFF !== "true"
+  )
+    return false;
+  try {
+    const database = new URL(process.env.DATABASE_URL ?? "");
+    return (
+      database.pathname === "/passiton_demo" &&
+      database.username === "passiton_demo_app"
+    );
+  } catch {
+    return false;
+  }
+}
 export function passwordStaffEnabled() {
+  if (demoPasswordStaffEnabled()) return true;
   return (
-    /^postgres(?:ql)?:\/\/(?:[^/@]+@)?(?:localhost|127\.0\.0\.1)(?::\d+)?\//.test(process.env.DATABASE_URL ?? "") &&
+    /^postgres(?:ql)?:\/\/(?:[^/@]+@)?(?:localhost|127\.0\.0\.1)(?::\d+)?\//.test(
+      process.env.DATABASE_URL ?? "",
+    ) &&
     process.env.NODE_ENV !== "production" &&
     ["development", "test"].includes(process.env.PIO_DB_ENV ?? "") &&
     process.env.DEV_ALLOW_PASSWORD_STAFF === "true"
@@ -55,6 +74,8 @@ export class StaffPasskeys {
       },
     ) => Promise<T>,
   ) {
+    if (demoPasswordStaffEnabled())
+      throw new ForbiddenException("Staff passkeys are disabled on the demo.");
     const db = await this.registration.db.connect();
     try {
       await db.query("BEGIN");

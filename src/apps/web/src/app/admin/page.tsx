@@ -37,6 +37,7 @@ export default async function Admin({
           : undefined
       }
       initialAdd={add === "1"}
+      inspectCommunity={view === "community" && !!community}
       data={await response.json()}
     />
   );

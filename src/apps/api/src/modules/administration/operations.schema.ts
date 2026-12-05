@@ -23,6 +23,7 @@ const communityFields = {
 export const commands = z
   .discriminatedUnion("operation", [
     ...coordination,
+    versioned.extend({ operation: z.literal("activate-community") }).strict(),
     scope
       .extend({
         operation: z.literal("read-notification"),

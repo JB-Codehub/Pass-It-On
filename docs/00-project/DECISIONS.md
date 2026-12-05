@@ -43,3 +43,7 @@ Manual review is the default for new communities and existing data. Member auto-
 ## Listing coordination and QR demo
 
 Seller availability is an optional listing window with an optional collection deadline. Negotiable reservation offers are bounded to 90–110% of asking price and rounded inward to AED fils. Inspection appointments can be proposed before reservation. Pickup appointments require an active reservation through the end of the appointment. Seller confirmation creates a hold of up to 24 hours ending no later than the collection deadline. Chat is text-only and participant-scoped. Resident QR links encode the same time-limited invitation URL used for registration.
+
+## Community and post redesign
+
+New communities start as drafts. Platform administrators save the existing fields in a modal and activate the draft when it is ready for resident invitations. This supersedes the immediate-activation behavior of FRM-005. Category additions become active immediately within the current community, superseding the approval queue in D05. Previously pending categories become active. Staff can be added by name and phone, with an activation link for new identities or a scoped grant for existing active accounts. Password-only staff access is enabled on the isolated hosted demo. Production staff still use passkeys.

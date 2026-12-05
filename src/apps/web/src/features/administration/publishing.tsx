@@ -220,7 +220,11 @@ export function Publishing({
               </label>
               <label>
                 Provider
-                <select aria-label="Provider" required {...register("providerId")}>
+                <select
+                  aria-label="Provider"
+                  required
+                  {...register("providerId")}
+                >
                   <option value="">Select cleared provider</option>
                   {data.providers
                     ?.filter((p) => p.cleared)
@@ -233,7 +237,11 @@ export function Publishing({
               </label>
               <label>
                 Service category
-                <select aria-label="Service category" required {...register("categoryId")}>
+                <select
+                  aria-label="Service category"
+                  required
+                  {...register("categoryId")}
+                >
                   <option value="">Select active category</option>
                   {data.categories
                     .filter((c) => c.status === "ACTIVE")

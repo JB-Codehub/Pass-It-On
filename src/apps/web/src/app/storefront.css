@@ -906,3 +906,287 @@ body:has(.storefront) main {
     max-width: 28vw;
   }
 }
+
+/* Community directory and form surfaces */
+.communityDirectory {
+  max-width: 1120px;
+}
+.communityDirectory .communityCards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.communityDirectory .communityCard {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  min-height: 91px;
+  transition:
+    box-shadow 0.18s,
+    border-color 0.18s;
+}
+a.communityCard:hover {
+  border-color: #86a083;
+  box-shadow: 0 5px 15px #193f3211;
+}
+.communityDirectory .communityCover {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+.communityDirectory .communityCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.communityCardDetails {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.communityCardDetails img {
+  opacity: 0.7;
+}
+.communityDirectory .statusPill {
+  padding: 4px 8px;
+}
+#community-details {
+  max-width: 1040px;
+}
+#community-details .demoHeading {
+  align-items: start;
+}
+.portalDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100% - 24px));
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+  overflow: auto;
+  border: 1px solid #dfe5d9;
+  border-radius: 20px;
+  padding: clamp(17px, 3vw, 28px);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 18px 75px #16352430;
+}
+.portalDialog::backdrop {
+  background: #162d2699;
+}
+.portalDialogHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.portalDialogHeader button {
+  padding: 0;
+  width: 44px;
+  font-size: 22px;
+}
+.communityEditor label,
+.publishForm label,
+.studioFields label {
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #37503e;
+}
+:is(.communityEditor, .publishForm, .studioFields)
+  :is(input, select, textarea):not([type="checkbox"]):not([type="file"]) {
+  background: #f7f9f5;
+  border: 1px solid #dbe4d7;
+  border-radius: 9px;
+}
+:is(.communityEditor, .publishForm, .studioFields)
+  :is(input, select, textarea):focus {
+  background: #fff;
+}
+.communityEditor {
+  gap: 14px 16px;
+}
+.communityEditor button[type="submit"],
+.communityEditor > button {
+  justify-self: end;
+  grid-column: 1/-1;
+}
+.communityEditor .coverDrop {
+  padding: 17px;
+}
+.homeTitle {
+  margin-bottom: 15px;
+}
+.homeTitle h1 {
+  margin-bottom: 0;
+}
+.homeLead {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.shopPortal .storeHero {
+  min-height: 310px;
+  background: #e7efe0;
+  border-radius: 20px;
+  padding: clamp(24px, 4vw, 56px);
+}
+.shopPortal .storeHero:before {
+  inset: 0 0 0 38%;
+  mask-image: linear-gradient(90deg, transparent, #000 28%);
+}
+.shopPortal .storeHero h2 {
+  font-size: clamp(32px, 4vw, 58px);
+  line-height: 1.04;
+  max-width: 12ch;
+}
+.homeLead .activity {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px 17px;
+  padding: 10px 15px;
+}
+.homeLead .activity h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.homeLead .activity button {
+  display: flex;
+  min-width: 0;
+  border: 0;
+  padding: 7px 8px;
+  gap: 6px;
+  background: #f4f7ed;
+  border-radius: 10px;
+}
+.homeLead .activity button:hover {
+  background: #e5efdc;
+}
+.shopPortal .postStudio {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 0.66fr);
+  align-items: start;
+  gap: 16px;
+}
+.studioMedia,
+.shopPortal .studioFields {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: #fff;
+  padding: clamp(15px, 3vw, 25px);
+  min-width: 0;
+}
+.studioMedia {
+  grid-column: 2;
+  grid-row: 1;
+}
+.shopPortal .studioFields {
+  grid-column: 1;
+  grid-row: 1;
+  gap: 15px;
+}
+.shopPortal .studioFields h2,
+.studioMedia h2 {
+  margin: 0 0 7px;
+  font-size: 1.2rem;
+}
+.shopPortal .studioFields label {
+  margin: 0;
+}
+.studioMedia .dropZone {
+  background: #f2f7ee;
+  border-color: #9db49a;
+}
+.studioMedia .dropZone:hover {
+  background: #e6f0e0;
+}
+.studioFields fieldset {
+  padding-top: 7px;
+}
+.studioFields fieldset legend {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #37503e;
+}
+.studioFields .inlineCategorySearch button {
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+.postList {
+  max-width: 1050px;
+}
+.postList .demoRow {
+  border-radius: 13px;
+  padding: 14px;
+}
+@media (max-width: 760px) {
+  .shopPortal .storeHero {
+    min-height: 215px;
+    padding: 19px;
+  }
+  .shopPortal .storeHero h2 {
+    font-size: clamp(25px, 7vw, 40px);
+  }
+  .shopPortal .storeHero > div {
+    max-width: 60%;
+  }
+  .homeLead .activity {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 8px;
+    gap: 5px;
+  }
+  .homeLead .activity h2 {
+    display: none;
+  }
+  .homeLead .activity button {
+    padding: 6px 5px;
+  }
+  .shopPortal .postStudio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studioMedia,
+  .shopPortal .studioFields {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .shopPortal .studioFields {
+    grid-row: 1;
+  }
+}
+
+.communityEditor .coverDrop {
+  position: relative;
+  cursor: pointer;
+}
+.communityEditor .coverDrop input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  min-height: 0;
+  opacity: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.communityEditor .coverDrop:focus-within {
+  outline: 2px solid #2a6549;
+  outline-offset: 2px;
+}
+
+.communityDirectory .communityCards {
+  align-items: stretch;
+}
+.communityEditor label {
+  align-content: start;
+}
+@media (max-width: 600px) {
+  .studioFields .availabilityFields label {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .studioFields input[type="datetime-local"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

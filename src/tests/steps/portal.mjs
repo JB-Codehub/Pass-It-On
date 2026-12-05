@@ -15,9 +15,12 @@ async function resident(world, name, href) {
   const page = await context.newPage();
   await page.goto(href);
   const pass = randomBytes(20).toString("hex");
+  const phone = "+1202" + String(randomInt(1000000, 9999999));
+  world.residentPhones ??= {};
+  world.residentPhones[name] = phone;
   for (const [key, value] of Object.entries({
     name,
-    phone: "+1202" + String(randomInt(1000000, 9999999)),
+    phone,
     password: pass,
     confirmPassword: pass,
     building: "Test",
@@ -66,32 +69,23 @@ Given(
     );
   },
 );
-When("the seller suggests a category and staff approves it", async function () {
-  await this.seller.getByRole("button", { name: "Post & Sell" }).click();
-  await this.seller.getByRole("button", { name: "Add post" }).click();
-  await this.seller.getByRole("button", { name: "Search categories" }).click();
-  await this.seller.getByLabel("Find category").fill("Household exchanges");
-  await this.seller
-    .getByRole("button", { name: "Add category request" })
-    .click();
-  await this.seller
-    .getByRole("status")
-    .filter({ hasText: "Category sent" })
-    .waitFor();
-  await this.page.reload();
-  await this.page
-    .locator("li")
-    .filter({ hasText: "Household exchanges" })
-    .getByRole("button", { name: "Approve", exact: true })
-    .click();
-  await this.page
-    .locator("li")
-    .filter({ hasText: "Household exchanges" })
-    .waitFor({ state: "hidden" });
-  await this.seller.reload();
-  await this.seller.getByRole("button", { name: "Post & Sell" }).click();
-  await this.seller.getByRole("button", { name: "Add post" }).click();
-});
+When(
+  "the seller adds a category and can select it immediately",
+  async function () {
+    await this.seller.getByRole("button", { name: "Post & Sell" }).click();
+    await this.seller.getByRole("button", { name: "Add post" }).click();
+    await this.seller
+      .getByRole("button", { name: "Add category", exact: true })
+      .click();
+    await this.seller.getByLabel("Find category").fill("Household exchanges");
+    await this.seller
+      .getByRole("button", { name: "Add category", exact: true })
+      .click();
+    await this.seller
+      .getByRole("button", { name: "Household exchanges", pressed: true })
+      .waitFor();
+  },
+);
 When(
   "the seller drops listing photos and a video and submits for review",
   async function () {
@@ -308,20 +302,15 @@ Then(
   "the platform admin can grant scoped administration to the seller",
   async function () {
     await this.page.getByRole("button", { name: "Admin", exact: true }).click();
-    await this.page.getByText("Administrators", { exact: true }).click();
+    await this.page.getByLabel("Full name").fill("Synthetic Seller");
     await this.page
-      .getByLabel("Approved resident")
-      .selectOption({ label: "Synthetic Seller" });
+      .getByLabel("Phone with country code")
+      .fill(this.residentPhones["Synthetic Seller"]);
     await this.page
-      .getByRole("button", { name: "Assign community admin" })
+      .getByRole("button", { name: "Add administrator", exact: true })
       .click();
     await this.page
-      .locator("details")
-      .filter({
-        has: this.page.locator("summary", { hasText: "Administrators" }),
-      })
-      .locator("p")
-      .filter({ hasText: "Synthetic Seller" })
+      .getByText("Community admin access granted to this account.")
       .waitFor();
     await this.seller.goto("/admin");
     await this.seller.getByRole("heading", { name: "Admin home" }).waitFor();
@@ -350,10 +339,10 @@ When(
   "I save community settings and generate a scannable short invitation",
   async function () {
     const page = this.page;
-    const settings = page.locator("details").filter({
-      has: page.locator("summary", { hasText: "Community settings" }),
-    });
-    await settings.locator("summary").click();
+    await page
+      .getByRole("button", { name: "Community settings", exact: true })
+      .click();
+    const settings = page.getByRole("dialog", { name: "Community settings" });
     await settings
       .getByLabel("Address", { exact: true })
       .fill("Synthetic street");
@@ -377,15 +366,12 @@ Then(
   async function () {
     const admin = this.page;
     await admin.getByRole("button", { name: "Admin", exact: true }).click();
-    await admin.getByText("Administrators", { exact: true }).click();
     const name = "Synthetic New Admin";
     const phone = "+1202" + String(randomInt(1000000, 9999999));
     const password = randomBytes(20).toString("hex");
     await admin.getByLabel("Full name").fill(name);
     await admin.getByLabel("Phone with country code").fill(phone);
-    await admin
-      .getByRole("button", { name: "Create admin invitation" })
-      .click();
+    await admin.getByRole("button", { name: "Add administrator" }).click();
     const invite = admin.getByRole("link", {
       name: "Open admin activation link",
     });
@@ -414,13 +400,14 @@ Then(
       .getByRole("button", { name: "Community", exact: true })
       .click();
     await activate
+      .getByRole("link", { name: new RegExp(this.communityName) })
+      .click();
+    await activate
       .getByRole("heading", { name: this.communityName, exact: true })
       .waitFor();
     await activate.getByRole("button", { name: "Admin", exact: true }).click();
     assert.equal(
-      await activate
-        .getByRole("button", { name: "Create admin invitation" })
-        .count(),
+      await activate.getByRole("button", { name: "Add administrator" }).count(),
       0,
     );
   },

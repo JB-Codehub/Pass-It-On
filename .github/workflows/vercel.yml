@@ -55,6 +55,7 @@ jobs:
           VERCEL_PROJECT_ID="$VERCEL_API_PROJECT_ID" deploy \
             --env "DATABASE_URL=$DATABASE_URL" \
             --env "PIO_DB_ENV=staging" \
+            --env "DEMO_ALLOW_PASSWORD_STAFF=true" \
             --env "APP_ORIGIN=$DEMO_ORIGIN"
           VERCEL_PROJECT_ID="$VERCEL_WEB_PROJECT_ID" deploy \
             --env "PIO_API_ORIGIN=$DEMO_API_ORIGIN" \

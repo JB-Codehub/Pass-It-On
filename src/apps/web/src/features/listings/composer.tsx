@@ -46,10 +46,17 @@ export function Composer({
     mode === "NEGOTIABLE" && Number(amount) > 0 ? priceRange(amount) : null;
   const selected = useWatch({ control, name: "categoryId" }),
     condition = useWatch({ control, name: "condition" });
-  const matches = data.categories.filter(
-    (c) =>
-      c.status === "ACTIVE" &&
-      c.name.toLowerCase().includes(category.trim().toLowerCase()),
+  const [addedCategory, setAddedCategory] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const activeCategories = data.categories.filter((c) => c.status === "ACTIVE");
+  const allCategories =
+    addedCategory && !activeCategories.some((c) => c.id === addedCategory.id)
+      ? [...activeCategories, addedCategory]
+      : activeCategories;
+  const matches = allCategories.filter((c) =>
+    c.name.toLowerCase().includes(category.trim().toLowerCase()),
   );
   if (!data.canPost)
     return (
@@ -63,9 +70,25 @@ export function Composer({
     );
   return (
     <>
-      <h1>Pass something on.</h1>
+      <div className="demoHeading">
+        <h1>Add post</h1>{" "}
+        <div className="formActions">
+          <button
+            form="compose-listing"
+            className="outlineAction"
+            disabled={isSubmitting}
+            value="draft"
+          >
+            Save draft
+          </button>
+          <button form="compose-listing" disabled={isSubmitting}>
+            Submit post
+          </button>
+        </div>
+      </div>
       <form
         className="postStudio"
+        id="compose-listing"
         onSubmit={(e) =>
           handleSubmit(async (values) => {
             const draft =
@@ -118,7 +141,7 @@ export function Composer({
           })(e)
         }
       >
-        <div>
+        <section className="studioMedia">
           <h2>Photos & video</h2>
           <UploadZone files={files} onChange={setFiles} />
           <div className="mediaTray">
@@ -158,7 +181,7 @@ export function Composer({
               </div>
             ))}
           </div>
-        </div>
+        </section>
         <div className="studioFields">
           <h2>Item details</h2>
           <label>
@@ -184,35 +207,50 @@ export function Composer({
               {searching && (
                 <input
                   aria-label="Find category"
+                  autoFocus
                   value={category}
                   maxLength={80}
                   onChange={(e) => setCategory(e.target.value)}
                 />
               )}
-              {searching && category.trim() && !matches.length && (
+              {(!searching ||
+                !category.trim() ||
+                !matches.some(
+                  (c) => c.name.toLowerCase() === category.trim().toLowerCase(),
+                )) && (
                 <button
                   className="outlineAction"
                   type="button"
+                  aria-label="Add category"
                   disabled={requesting}
                   onClick={async () => {
+                    if (!searching || !category.trim()) {
+                      setSearching(true);
+                      return;
+                    }
                     setRequesting(true);
                     try {
-                      if (
-                        await send({
-                          operation: "suggest",
-                          communityId: data.scope,
-                          name: category,
-                        })
-                      ) {
-                        setNotice("Category sent for review.");
+                      const result = await send({
+                        operation: "suggest",
+                        communityId: data.scope,
+                        name: category.trim(),
+                      });
+                      if (result) {
+                        setAddedCategory({
+                          id: result.id,
+                          name: category.trim(),
+                        });
+                        setValue("categoryId", result.id);
+                        setNotice("Category added.");
                         setCategory("");
+                        setSearching(false);
                       }
                     } finally {
                       setRequesting(false);
                     }
                   }}
                 >
-                  <Icon name="add" /> Add category request
+                  <Icon name="add" />
                 </button>
               )}
             </div>
@@ -228,15 +266,6 @@ export function Composer({
                   {c.name}
                 </button>
               ))}
-            </div>
-            <div className="categoryStrip scrollChips">
-              {data.categories
-                .filter((c) => c.status === "PENDING")
-                .map((c) => (
-                  <span className="statusPill" key={c.id}>
-                    {c.name} · Pending
-                  </span>
-                ))}
             </div>
           </fieldset>
           <fieldset>
@@ -307,16 +336,6 @@ export function Composer({
               <input type="datetime-local" {...register("collectBy")} />
             </label>
           </fieldset>
-          <div className="formActions">
-            <button
-              className="outlineAction"
-              disabled={isSubmitting}
-              value="draft"
-            >
-              Save draft
-            </button>
-            <button disabled={isSubmitting}>Submit post</button>
-          </div>
         </div>
       </form>
       <p role="status">{notice}</p>

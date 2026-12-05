@@ -43,3 +43,7 @@ Providers, Services and Announcements each have a community-scoped list and add 
 ## Login visibility control
 
 The sign-in password is masked by default. A keyboard-accessible eye button inside the field toggles visibility while preserving the entered value. The hosted login was checked at 390 and 1440 pixels. The added browser scenario covers masking, keyboard reveal and hiding without submitting the login form.
+
+## Community directory and storefront refresh
+
+The compact community directory opens a shared form dialog, saves new communities as drafts, and exposes details and activation on their own screen. The posting form keeps its fields, uses a shared visual treatment, and can select a newly added category immediately. The hosted demo uses password-only staff sign-in.

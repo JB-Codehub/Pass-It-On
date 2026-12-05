@@ -103,14 +103,16 @@ export class OperationsService {
       if (admin ? !a.platform && !a.grants.length : !a.resident) throw deny();
       const communities = (
         await db.query(
-          "SELECT id,name,slug,city,encode(cover_photo,'base64') AS cover FROM communities WHERE status='ACTIVE' AND ($1::boolean OR id=ANY($2::uuid[])) ORDER BY name,id",
-          [admin && a.platform, admin ? a.grants : [a.resident]],
+          "SELECT id,name,slug,city,status,version,encode(cover_photo,'base64') AS cover FROM communities WHERE (status='ACTIVE' OR (status='DRAFT' AND $3::boolean)) AND ($1::boolean OR id=ANY($2::uuid[])) ORDER BY name,id",
+          [admin && a.platform, admin ? a.grants : [a.resident], admin],
         )
       ).rows;
       const scope =
         requested ??
         (admin
-          ? communities.find((c) => a.grants.includes(c.id))?.id
+          ? communities.find(
+              (c) => c.status === "ACTIVE" && a.grants.includes(c.id),
+            )?.id
           : a.resident);
       const profile = (
         await db.query(
@@ -232,18 +234,25 @@ export class OperationsService {
           cmd.operation === "submit-draft" ||
           cmd.operation === "retire-post";
         if (
-          (cmd.operation === "grant" || cmd.operation === "invite-admin") &&
+          (cmd.operation === "grant" ||
+            cmd.operation === "invite-admin" ||
+            cmd.operation === "activate-community") &&
           !a.platform
         )
           throw deny();
         if (resident ? a.resident !== scope : !a.grants.includes(scope))
           throw deny();
         const active = await db.query(
-          "SELECT id FROM communities WHERE id=$1 AND status='ACTIVE' " +
-            (cmd.operation === "community-settings"
+          "SELECT id FROM communities WHERE id=$1 AND (status='ACTIVE' OR ($2::boolean AND status='DRAFT')) " +
+            (cmd.operation === "community-settings" ||
+            cmd.operation === "activate-community"
               ? "FOR UPDATE"
               : "FOR SHARE"),
-          [scope],
+          [
+            scope,
+            cmd.operation === "community-settings" ||
+              cmd.operation === "activate-community",
+          ],
         );
         if (!active.rowCount) throw deny();
       }
@@ -272,7 +281,19 @@ export class OperationsService {
           id,
         ],
       );
-      const result = { id };
+      const result = {
+        id,
+        ...(cmd.operation === "invite-admin"
+          ? {
+              invitationIssued: !!(
+                await db.query(
+                  "SELECT FROM invitations WHERE id=$1 AND kind='STAFF'",
+                  [id],
+                )
+              ).rowCount,
+            }
+          : {}),
+      };
       await db.query("INSERT INTO command_receipts VALUES($1,$2,$3,$4,$5,$6)", [
         ...receipt,
         signature,
@@ -300,7 +321,7 @@ export class OperationsService {
         const {
           rows: [c],
         } = await db.query(
-          "INSERT INTO communities(name,slug,city,address,location,description,rules,cover_photo,member_approval,post_approval) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+          "INSERT INTO communities(name,slug,city,address,location,description,rules,cover_photo,member_approval,post_approval,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT') RETURNING id",
           [
             cmd.name,
             cmd.slug,
@@ -319,6 +340,15 @@ export class OperationsService {
           [a.id, c.id],
         );
         return c.id;
+      }
+      case "activate-community": {
+        if (cmd.id !== cmd.communityId) throw deny();
+        const result = await db.query(
+          "UPDATE communities SET status='ACTIVE',version=version+1 WHERE id=$1 AND version=$2 AND status='DRAFT'",
+          [cmd.id, cmd.version],
+        );
+        if (!result.rowCount) throw conflict();
+        return cmd.id;
       }
       case "community-settings": {
         if (cmd.id !== cmd.communityId) throw deny();
@@ -382,10 +412,28 @@ export class OperationsService {
         const {
           rows: [target],
         } = await db.query(
-          "INSERT INTO users(name,phone,status) VALUES($1,$2,'INVITED') ON CONFLICT(phone) DO NOTHING RETURNING id",
+          "INSERT INTO users(name,phone,status) VALUES($1,$2,'INVITED') ON CONFLICT(phone) DO UPDATE SET name=users.name RETURNING id,status,password_hash IS NOT NULL AS activated",
           [cmd.name, cmd.phone],
         );
-        if (!target) throw conflict();
+        if (target.status === "ACTIVE" && target.activated) {
+          const {
+            rows: [grant],
+          } = await db.query(
+            `INSERT INTO user_role_assignments(user_id,community_id,role_code,assigned_by)
+            VALUES($1,$2,'COMMUNITY_ADMIN',$3) ON CONFLICT(user_id,role_code,community_id)
+            WHERE community_id IS NOT NULL AND revoked_at IS NULL DO UPDATE SET user_id=excluded.user_id RETURNING id,suspended_at`,
+            [target.id, cmd.communityId, a.id],
+          );
+          if (grant.suspended_at)
+            throw new ConflictException(
+              "This administrator grant is suspended.",
+            );
+          return grant.id;
+        }
+        if (target.status !== "INVITED")
+          throw new ConflictException(
+            "This phone number belongs to an unavailable account.",
+          );
         return (
           await db.query(
             "INSERT INTO invitations(user_id,community_id,kind,token_hash,expires_at,created_by) VALUES($1,$2,'STAFF',$3,now()+interval '1 day',$4) RETURNING id",
@@ -401,22 +449,24 @@ export class OperationsService {
         if (!r.rowCount) throw conflict();
         return cmd.id;
       }
-      case "suggest":
-        return (
-          await db.query(
-            "INSERT INTO categories(community_id,name,normalized_name,suggested_by) VALUES($1,$2,$3,$4) RETURNING id",
-            [
-              cmd.communityId,
-              cmd.name,
-              cmd.name
-                .normalize("NFKC")
-                .trim()
-                .replace(/\s+/g, " ")
-                .toLowerCase(),
-              a.id,
-            ],
-          )
-        ).rows[0].id;
+      case "suggest": {
+        const result = await db.query(
+          "INSERT INTO categories(community_id,name,normalized_name,suggested_by,status) VALUES($1,$2,$3,$4,'ACTIVE') ON CONFLICT(community_id,normalized_name) DO UPDATE SET status='ACTIVE',version=categories.version+CASE WHEN categories.status='PENDING' THEN 1 ELSE 0 END WHERE categories.status IN ('ACTIVE','PENDING') RETURNING id",
+          [
+            cmd.communityId,
+            cmd.name,
+            cmd.name
+              .normalize("NFKC")
+              .trim()
+              .replace(/\s+/g, " ")
+              .toLowerCase(),
+            a.id,
+          ],
+        );
+        if (!result.rowCount)
+          throw new ConflictException("This category is unavailable.");
+        return result.rows[0].id;
+      }
       case "approve-category": {
         const r = await db.query(
           "UPDATE categories SET status='ACTIVE',version=version+1,reviewed_by=$4 WHERE id=$1 AND community_id=$2 AND version=$3 AND status='PENDING'",

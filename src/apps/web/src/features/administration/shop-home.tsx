@@ -35,7 +35,7 @@ export function ShopHome({
   const items = data.items.filter((i) => i.status === "PUBLISHED").slice(0, 4);
   return (
     <>
-      <div className="shopHeading">
+      <div className="shopHeading homeTitle">
         <div>
           <p className="shopEyebrow">
             {data.communities.find((c) => c.id === data.scope)?.name ??
@@ -68,7 +68,7 @@ export function ShopHome({
                 [
                   "notifications",
                   "Announcements",
-                  data.announcements?.length ?? 0,
+                  data.announcements?.filter((a) => a.visible).length ?? 0,
                   "Announcements",
                 ],
               ]
@@ -88,8 +88,8 @@ export function ShopHome({
                 ],
                 [
                   "box",
-                  "Category suggestions",
-                  data.categories.filter((c) => c.status === "PENDING").length,
+                  "Available categories",
+                  data.categories.filter((c) => c.status === "ACTIVE").length,
                   "Community",
                 ],
               ]

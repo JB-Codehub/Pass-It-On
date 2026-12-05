@@ -38,7 +38,7 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
       </>
     );
   return (
-    <section>
+    <section className="postList">
       <div className="demoHeading">
         <h1>My posts</h1>
         {data.canPost && (
