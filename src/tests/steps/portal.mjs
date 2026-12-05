@@ -415,6 +415,18 @@ Then(
     await activate
       .getByLabel("Confirm password", { exact: true })
       .fill(password);
+    await activate
+      .getByRole("button", { name: "Show password confirmation", exact: true })
+      .click();
+    assert.equal(
+      await activate
+        .getByLabel("Confirm password", { exact: true })
+        .getAttribute("type"),
+      "text",
+    );
+    await activate
+      .getByRole("button", { name: "Hide password confirmation", exact: true })
+      .click();
     await activate.getByRole("button", { name: "Activate account" }).click();
     await activate.waitForURL("**/login");
     await activate.getByLabel("Phone number").fill(phone);

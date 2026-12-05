@@ -5,7 +5,9 @@ import pg from "pg";
 import { localUrl } from "../../database/run.mjs";
 import { issueInvite } from "../../../scripts/resident-invite.mjs";
 Given("a fresh local resident invitation", async function () {
-  const client = new pg.Client({ connectionString:process.env.PIO_BDD_DATABASE_URL?? await localUrl() });
+  const client = new pg.Client({
+    connectionString: process.env.PIO_BDD_DATABASE_URL ?? (await localUrl()),
+  });
   await client.connect();
   try {
     const {
@@ -82,8 +84,33 @@ Then(
   async function () {
     const { mkdir } = await import("node:fs/promises");
     await mkdir("reports/registration", { recursive: true });
-    await this.page.getByRole("button", {name:"Show passwords"}).click();
-    await this.page.getByRole("button", {name:"Hide passwords"}).click();
+    const password = this.page.getByLabel("Password (12 or more characters)", {
+      exact: true,
+    });
+    const confirmation = this.page.getByLabel("Confirm password", {
+      exact: true,
+    });
+    assert.equal(await password.getAttribute("type"), "password");
+    assert.equal(await confirmation.getAttribute("type"), "password");
+    await this.page
+      .getByRole("button", { name: "Show password", exact: true })
+      .click();
+    assert.equal(await password.getAttribute("type"), "text");
+    assert.equal(await confirmation.getAttribute("type"), "password");
+    await this.page
+      .getByRole("button", { name: "Hide password", exact: true })
+      .click();
+    assert.equal(await password.getAttribute("type"), "password");
+    await this.page
+      .getByRole("button", { name: "Show password confirmation", exact: true })
+      .focus();
+    await this.page.keyboard.press("Enter");
+    assert.equal(await confirmation.getAttribute("type"), "text");
+    assert.equal(await password.getAttribute("type"), "password");
+    await this.page
+      .getByRole("button", { name: "Hide password confirmation", exact: true })
+      .click();
+    assert.equal(await confirmation.getAttribute("type"), "password");
     for (const width of [360, 390, 768, 1024, 1440, 1920]) {
       await this.page.setViewportSize({ width, height: 900 });
       assert.ok(
@@ -99,4 +126,3 @@ Then(
     }
   },
 );
-

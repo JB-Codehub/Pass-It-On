@@ -59,3 +59,7 @@ Approved residents can reopen their drafts and published listings in My posts, p
 ## Appointment rescheduling
 
 An appointment participant can propose a new time on an upcoming confirmed booking. The other participant can accept or decline it. The proposer can withdraw it. The original appointment remains confirmed until acceptance. The server rechecks availability, other bookings, and pickup reservation validity before moving the slot.
+
+## Shared password controls
+
+Login, resident registration and staff activation use the same inline password eye. The two registration fields start masked and toggle independently. Browser tests check keyboard access, field validation, and staff activation after toggling.

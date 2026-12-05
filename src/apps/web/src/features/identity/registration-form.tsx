@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { PasswordField } from "./password-field";
 
 const schema = z
   .object({
@@ -57,7 +58,6 @@ function Form({ token, staff }: { token: string; staff: boolean }) {
         }
       : undefined,
   });
-  const [visible, setVisible] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
   const submit = useMutation({
     retry: false,
@@ -111,30 +111,36 @@ function Form({ token, staff }: { token: string; staff: boolean }) {
       {(staff ? fields.slice(1, 4) : fields).map(
         ([name, label, type, auto]) => (
           <div key={name}>
-            <label>
-              {label}
-              <input
-                type={type === "password" && visible ? "text" : type}
-                autoComplete={auto}
-                required
-                aria-invalid={!!errors[name]}
-                aria-describedby={errors[name] ? name + "-error" : undefined}
-                {...register(name)}
+            {type === "password" ? (
+              <PasswordField
+                label={label}
+                visibilityName={
+                  name === "confirmPassword"
+                    ? "password confirmation"
+                    : "password"
+                }
+                registration={register(name)}
+                autoComplete="new-password"
+                invalid={!!errors[name]}
+                describedBy={errors[name] ? name + "-error" : undefined}
               />
-            </label>
+            ) : (
+              <label>
+                {label}
+                <input
+                  type={type}
+                  autoComplete={auto}
+                  required
+                  aria-invalid={!!errors[name]}
+                  aria-describedby={errors[name] ? name + "-error" : undefined}
+                  {...register(name)}
+                />
+              </label>
+            )}
             {errors[name] && (
               <p id={name + "-error"} role="alert">
                 {errors[name]?.message}
               </p>
-            )}
-            {name === "confirmPassword" && (
-              <button
-                type="button"
-                aria-pressed={visible}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? "Hide passwords" : "Show passwords"}
-              </button>
             )}
           </div>
         ),
