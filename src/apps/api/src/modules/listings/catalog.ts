@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activeHold } from "./handover";
 import type { PoolClient } from "pg";
 export const browse = z
   .object({
@@ -39,7 +40,7 @@ export async function catalog(db: PoolClient, v: z.infer<typeof browse>) {
     rows: [count],
   } = await db.query("SELECT count(*)::int AS total " + from, args);
   const rows = await db.query(
-    `SELECT l.id,l.title,l.condition,l.description,l.price_amount,l.price_type,l.status,l.version,l.available_from,l.available_until,l.collect_by,EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND h.expires_at>now()) AS reserved,c.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position) FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media ${from} ORDER BY ${sort},l.id LIMIT 24 OFFSET $8`,
+    `SELECT l.id,l.title,l.condition,l.description,l.price_amount,l.price_type,l.status,l.version,l.available_from,l.available_until,l.collect_by,EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,c.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position) FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media ${from} ORDER BY ${sort},l.id LIMIT 24 OFFSET $8`,
     [...args, (v.page - 1) * 24],
   );
   return { items: rows.rows, total: count.total };

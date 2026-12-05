@@ -161,6 +161,9 @@ export default function AdminHome({
             mode={chat.mode}
           />
         )}
+        {tab === "Transactions" && data.canPost && (
+          <Inbox data={data} send={command} threadId="" mode="Transactions" />
+        )}
         {tab === "Post & Sell" && <PostList data={data} send={command} />}
         {tab === "Home" && (
           <ShopHome

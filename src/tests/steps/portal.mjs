@@ -581,3 +581,48 @@ Then(
     );
   },
 );
+
+Then(
+  "both participants confirm free collection and see the completed transaction",
+  async function () {
+    const buyer = this.buyer,
+      seller = this.seller;
+    await buyer
+      .getByRole("button", { name: "Reservation", exact: true })
+      .click();
+    await seller
+      .getByRole("button", { name: "Reservation", exact: true })
+      .click();
+    assert.equal(await buyer.getByLabel("Cash amount in AED").count(), 0);
+    await buyer.getByLabel("I received the item.").check();
+    await buyer.getByLabel("I confirm these details are correct.").check();
+    await buyer
+      .getByRole("button", { name: "Confirm handover", exact: true })
+      .click();
+    await buyer
+      .getByText("You confirmed handover. Waiting for the other participant.", {
+        exact: true,
+      })
+      .waitFor();
+    await seller
+      .getByText("The other participant has confirmed.", { exact: true })
+      .waitFor();
+    await seller.getByLabel("I handed over the item.").check();
+    await seller.getByLabel("I confirm these details are correct.").check();
+    await seller
+      .getByRole("button", { name: "Confirm handover", exact: true })
+      .click();
+    await seller.getByText("COMPLETED", { exact: true }).waitFor();
+    await buyer
+      .getByRole("button", { name: "Transactions", exact: true })
+      .click();
+    await buyer
+      .getByRole("heading", { name: "Transactions", exact: true })
+      .waitFor();
+    await buyer
+      .locator(".demoRow")
+      .filter({ hasText: "Demo reading lamp" })
+      .getByText("Completed", { exact: true })
+      .waitFor();
+  },
+);

@@ -170,6 +170,12 @@ export function Shell({
                 <Icon name="message" />
                 Chat
               </button>
+              <button
+                aria-current={tab === "Transactions" ? "page" : undefined}
+                onClick={() => nav("Transactions")}
+              >
+                <Icon name="transaction" /> Transactions
+              </button>
             </div>
           )}
           {staff && (

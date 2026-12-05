@@ -157,3 +157,28 @@ test("AC-FRM-030 requires a scoped appointment and two valid instants for a resc
     false,
   );
 });
+
+test("AC-FRM-032 requires explicit item and declaration confirmations", () => {
+  const handover = {
+    operation: "confirm-handover",
+    communityId: scope,
+    conversationId: randomUUID(),
+    reservationId: randomUUID(),
+    itemConfirmed: true,
+    agree: true,
+  };
+  assert.equal(commands.safeParse(handover).success, true);
+  assert.equal(
+    commands.safeParse({ ...handover, agree: false }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...handover, itemConfirmed: false }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...handover, amount: "1.234", cashConfirmed: true })
+      .success,
+    false,
+  );
+});

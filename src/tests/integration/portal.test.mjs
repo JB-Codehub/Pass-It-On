@@ -549,6 +549,103 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         (await ops.conversations(buyer.cookie)).appointmentChanges.length,
         0,
       );
+
+      const hold = (await ops.conversations(seller.cookie)).reservations.find(
+        (r) => r.status === "ACTIVE",
+      );
+      const winner = hold.conversation_id === thread.id ? buyer : otherBuyer;
+      const competitor = winner === buyer ? otherBuyer : buyer;
+      const competingId = winner === buyer ? otherThread.id : thread.id;
+      const handover = {
+        operation: "confirm-handover",
+        reservationId: hold.id,
+        conversationId: hold.conversation_id,
+        itemConfirmed: true,
+        agree: true,
+        cashConfirmed: true,
+        amount: hold.amount,
+      };
+      await assert.rejects(
+        execute(competitor, handover),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        execute(winner, { ...handover, amount: "1.00" }),
+        (e) => e.status === 409,
+      );
+      await execute(winner, handover);
+      assert.equal(
+        (
+          await db.query(
+            "SELECT FROM listing_transactions WHERE reservation_id=$1",
+            [hold.id],
+          )
+        ).rowCount,
+        0,
+      );
+      await db.query(
+        "UPDATE listing_reservations SET expires_at=now()-interval '1 second' WHERE id=$1",
+        [hold.id],
+      );
+      assert.equal(
+        (
+          await ops.catalog(winner.cookie, {
+            community: area.id,
+            q: "Negotiable chair",
+          })
+        ).items[0].reserved,
+        true,
+      );
+      await assert.rejects(
+        execute(competitor, {
+          operation: "request-reservation",
+          conversationId: competingId,
+          amount: "40",
+          agree: true,
+        }),
+        (e) => e.status === 409,
+      );
+      await assert.rejects(
+        execute(seller, {
+          operation: "respond-reservation",
+          conversationId: hold.conversation_id,
+          id: hold.id,
+          decision: "CANCEL",
+        }),
+        (e) => e.status === 409,
+      );
+      const completion = await Promise.allSettled([
+        execute(seller, handover),
+        execute(seller, handover),
+      ]);
+      assert.equal(
+        completion.filter((r) => r.status === "fulfilled").length,
+        1,
+      );
+      assert.deepEqual(
+        (
+          await db.query(
+            "SELECT amount FROM listing_transactions WHERE reservation_id=$1",
+            [hold.id],
+          )
+        ).rows,
+        [{ amount: hold.amount }],
+      );
+      assert.equal(
+        (
+          await ops.catalog(winner.cookie, {
+            community: area.id,
+            q: "Negotiable chair",
+          })
+        ).total,
+        0,
+      );
+      assert.equal(
+        (await ops.conversations(winner.cookie)).reservations.find(
+          (r) => r.id === hold.id,
+        ).status,
+        "COMPLETED",
+      );
       const draftCommunity = await ops.execute(
         platformCookie,
         platformCsrf,

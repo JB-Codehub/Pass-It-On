@@ -63,3 +63,7 @@ An appointment participant can propose a new time on an upcoming confirmed booki
 ## Shared password controls
 
 Login, resident registration and staff activation use the same inline password eye. The two registration fields start masked and toggle independently. Browser tests check keyboard access, field validation, and staff activation after toggling.
+
+## Handover and transaction history
+
+Buyers and sellers confirm free or cash handovers independently. Paid confirmations must match the frozen reservation amount. A first claim protects the reservation pending the other participant. Matching confirmations create one transaction and move the listing to sold. Residents review completed exchanges in Transactions. Dispute adjudication remains a separate workflow.

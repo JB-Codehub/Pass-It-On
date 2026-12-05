@@ -44,6 +44,20 @@ export const coordination = [
     })
     .strict(),
   response.extend({ operation: z.literal("respond-reservation") }).strict(),
+  thread
+    .extend({
+      operation: z.literal("confirm-handover"),
+      reservationId: z.uuid(),
+      itemConfirmed: z.literal(true),
+      agree: z.literal(true),
+      cashConfirmed: z.literal(true).optional(),
+      amount: z
+        .string()
+        .regex(/^\d{1,10}(\.\d{1,2})?$/)
+        .optional(),
+      note: z.string().trim().max(400).optional(),
+    })
+    .strict(),
 ] as const;
 export type Coordination = z.infer<(typeof coordination)[number]>;
 export const isCoordination = (value: {

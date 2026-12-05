@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import type { PoolClient } from "pg";
+import { confirmHandover, hasHandover } from "./handover";
 import type { Coordination } from "./coordination.schema";
 
 const unavailable = () =>
@@ -39,6 +40,8 @@ export async function coordinate(
   );
   if (!thread) throw new ForbiddenException();
   const conversation = cmd.conversationId;
+  if (cmd.operation === "confirm-handover")
+    return confirmHandover(db, user, thread, cmd);
   if (cmd.operation === "send-message") {
     await db.query(
       "INSERT INTO listing_messages(conversation_id,sender_id,body) VALUES($1,$2,$3)",
@@ -153,7 +156,7 @@ export async function coordinate(
     if (cmd.decision === "ACCEPT" && thread.status !== "PUBLISHED")
       throw unavailable();
     await db.query(
-      "UPDATE listing_reservations SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp()",
+      `UPDATE listing_reservations h SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp() AND NOT ${hasHandover}`,
       [thread.listing_id],
     );
     const next = { ACCEPT: "ACTIVE", DECLINE: "DECLINED", CANCEL: "CANCELLED" }[
@@ -162,7 +165,8 @@ export async function coordinate(
     const r = await db.query(
       `UPDATE listing_reservations r SET status=$4,
      expires_at=CASE WHEN $4='ACTIVE' THEN LEAST(clock_timestamp()+interval '24 hours',$5::timestamptz) ELSE r.expires_at END
-   WHERE r.id=$1 AND r.conversation_id=$2 AND (r.status='REQUESTED' OR ($4='CANCELLED' AND r.status='ACTIVE'))
+   WHERE r.id=$1 AND r.conversation_id=$2 AND (r.status='REQUESTED' OR ($4='CANCELLED' AND r.status='ACTIVE'
+     AND NOT EXISTS (SELECT FROM listing_handover_confirmations x WHERE x.reservation_id=r.id)))
    AND ($4<>'ACTIVE' OR (r.listing_version=$3 AND ($5::timestamptz IS NULL OR $5>clock_timestamp())
     AND NOT EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=r.listing_id AND h.status='ACTIVE'))) RETURNING id`,
       [cmd.id, conversation, thread.version, next, thread.collect_by],
@@ -194,7 +198,7 @@ export async function coordinate(
       : [asked, asked];
   if (proposed < min || proposed > max) throw unavailable();
   await db.query(
-    "UPDATE listing_reservations SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp()",
+    `UPDATE listing_reservations h SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp() AND NOT ${hasHandover}`,
     [thread.listing_id],
   );
   const r = await db.query(
@@ -299,10 +303,15 @@ export async function inbox(db: PoolClient, community: string, user: string) {
   ).rows;
   const reservations = (
     await db.query(
-      `SELECT id,conversation_id,amount,expires_at,
- CASE WHEN status IN ('ACTIVE','REQUESTED') AND expires_at<=clock_timestamp() THEN 'EXPIRED' ELSE status END AS status
- FROM listing_reservations WHERE conversation_id=ANY($1::uuid[]) ORDER BY expires_at DESC`,
-      [ids],
+      `SELECT h.id,h.conversation_id,h.amount,h.expires_at,t.completed_at,
+ mine.confirmed_at AS confirmed_by_me,peer.confirmed_at AS confirmed_by_peer,
+ CASE WHEN h.status IN ('ACTIVE','REQUESTED') AND h.expires_at<=clock_timestamp() AND mine.confirmed_at IS NULL AND peer.confirmed_at IS NULL
+      THEN 'EXPIRED' ELSE h.status END AS status
+ FROM listing_reservations h LEFT JOIN listing_transactions t ON t.reservation_id=h.id
+ LEFT JOIN listing_handover_confirmations mine ON mine.reservation_id=h.id AND mine.user_id=$2
+ LEFT JOIN listing_handover_confirmations peer ON peer.reservation_id=h.id AND peer.user_id<>$2
+ WHERE h.conversation_id=ANY($1::uuid[]) ORDER BY COALESCE(t.completed_at,h.expires_at) DESC`,
+      [ids, user],
     )
   ).rows;
   const appointmentChanges = (

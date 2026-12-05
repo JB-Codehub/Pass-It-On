@@ -53,6 +53,9 @@ type Reservation = {
   amount: string;
   expires_at: string;
   status: string;
+  completed_at?: string | null;
+  confirmed_by_me?: string | null;
+  confirmed_by_peer?: string | null;
 };
 type InboxData = {
   threads: Thread[];
@@ -61,7 +64,7 @@ type InboxData = {
   appointmentChanges?: AppointmentChange[];
   reservations: Reservation[];
 };
-type Mode = "Chat" | "Appointment" | "Reservation";
+type Mode = "Chat" | "Appointment" | "Reservation" | "Transactions";
 type Props = { data: Workspace; send: Send; threadId: string; mode: Mode };
 export function Inbox(props: Props) {
   const [client] = useState(() => new QueryClient());
@@ -116,6 +119,65 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
       if (await action(submit(new FormData(form)))) form.reset();
     };
   }
+  if (initialMode === "Transactions" && mode === "Transactions") {
+    const reservations =
+      result.data?.reservations.filter((r) =>
+        ["ACTIVE", "COMPLETED"].includes(r.status),
+      ) ?? [];
+    return (
+      <section>
+        <h1>Transactions</h1>
+        {result.isPending ? (
+          <p role="status">Loading transactions…</p>
+        ) : result.isError ? (
+          <p role="alert">
+            Transactions unavailable.{" "}
+            <button onClick={() => result.refetch()}>Retry</button>
+          </p>
+        ) : !reservations.length ? (
+          <p className="shopEmpty">
+            Confirmed reservations and completed handovers appear here.
+          </p>
+        ) : (
+          reservations.map((r) => {
+            const item = result.data?.threads.find(
+              (t) => t.id === r.conversation_id,
+            );
+            return (
+              <div className="demoRow" key={r.id}>
+                <Icon name="transaction" />
+                <div>
+                  <strong>{item?.title}</strong>
+                  <small>
+                    {Number(r.amount) > 0 ? "AED " + r.amount : "Free"}
+                    {r.completed_at
+                      ? " · Completed " + displayTime(r.completed_at)
+                      : ""}
+                  </small>
+                </div>
+                <span className="statusPill">
+                  {r.completed_at
+                    ? "Completed"
+                    : r.confirmed_by_me || r.confirmed_by_peer
+                      ? "Awaiting confirmation"
+                      : "Reserved"}
+                </span>
+                <button
+                  className="outlineAction"
+                  onClick={() => {
+                    select(r.conversation_id);
+                    setMode("Reservation");
+                  }}
+                >
+                  View handover
+                </button>
+              </div>
+            );
+          })
+        )}
+      </section>
+    );
+  }
   const appointments =
     result.data?.appointments.filter((x) => x.conversation_id === thread?.id) ??
     [];
@@ -130,7 +192,12 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
       : null;
   return (
     <section>
-      <h1>Chat</h1>
+      {initialMode === "Transactions" && (
+        <button className="backLink" onClick={() => setMode("Transactions")}>
+          ‹ Back to transactions
+        </button>
+      )}
+      <h1>{initialMode === "Transactions" ? "Handover" : "Chat"}</h1>
       {result.isError && (
         <p role="alert">
           Unable to load your conversations.{" "}
@@ -374,7 +441,13 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                       <strong>
                         {Number(r.amount) === 0 ? "Free" : "AED " + r.amount}
                       </strong>
-                      <small>Expires {displayTime(r.expires_at)}</small>
+                      <small>
+                        {r.completed_at
+                          ? "Completed " + displayTime(r.completed_at)
+                          : r.confirmed_by_me || r.confirmed_by_peer
+                            ? "Handover confirmation started"
+                            : "Expires " + displayTime(r.expires_at)}
+                      </small>
                     </div>
                     <span className="statusPill">{r.status}</span>
                     {r.status === "REQUESTED" && !thread.buyer && (
@@ -406,20 +479,30 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                         </button>
                       </>
                     )}
-                    {["REQUESTED", "ACTIVE"].includes(r.status) && (
-                      <button
-                        className="outlineAction"
-                        disabled={busy}
-                        onClick={() =>
-                          action({
-                            operation: "respond-reservation",
-                            id: r.id,
-                            decision: "CANCEL",
-                          })
-                        }
-                      >
-                        Cancel reservation
-                      </button>
+                    {!r.confirmed_by_me &&
+                      !r.confirmed_by_peer &&
+                      ["REQUESTED", "ACTIVE"].includes(r.status) && (
+                        <button
+                          className="outlineAction"
+                          disabled={busy}
+                          onClick={() =>
+                            action({
+                              operation: "respond-reservation",
+                              id: r.id,
+                              decision: "CANCEL",
+                            })
+                          }
+                        >
+                          Cancel reservation
+                        </button>
+                      )}
+                    {r.status === "ACTIVE" && (
+                      <HandoverForm
+                        reservation={r}
+                        buyer={thread.buyer}
+                        busy={busy}
+                        submit={form}
+                      />
                     )}
                   </div>
                 ))}
@@ -561,6 +644,84 @@ function RescheduleControls({
           Back
         </button>
       </div>
+    </form>
+  );
+}
+
+function HandoverForm({
+  reservation,
+  buyer,
+  busy,
+  submit,
+}: {
+  reservation: Reservation;
+  buyer: boolean;
+  busy: boolean;
+  submit: (
+    read: (fields: FormData) => Record<string, unknown>,
+  ) => (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
+}) {
+  if (reservation.confirmed_by_me)
+    return (
+      <p className="handoverPanel" role="status">
+        You confirmed handover. Waiting for the other participant.
+      </p>
+    );
+  const paid = Number(reservation.amount) > 0;
+  return (
+    <form
+      className="dealForm handoverPanel"
+      onSubmit={submit((fields) => ({
+        operation: "confirm-handover",
+        reservationId: reservation.id,
+        itemConfirmed: fields.get("item") === "on",
+        agree: fields.get("agree") === "on",
+        ...(paid
+          ? {
+              cashConfirmed: fields.get("cash") === "on",
+              amount: fields.get("amount"),
+            }
+          : {}),
+        note: fields.get("note"),
+      }))}
+    >
+      <h3>Confirm handover</h3>
+      {reservation.confirmed_by_peer && (
+        <p>The other participant has confirmed.</p>
+      )}
+      <label className="dealCheck">
+        <input name="item" type="checkbox" required />
+        {buyer ? "I received the item." : "I handed over the item."}
+      </label>
+      {paid && (
+        <>
+          <label className="dealCheck">
+            <input name="cash" type="checkbox" required />
+            {buyer ? "I paid in cash." : "I received cash."}
+          </label>
+          <label>
+            Cash amount in AED
+            <input
+              name="amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              max="9999999999.99"
+              required
+              defaultValue={reservation.amount}
+            />
+          </label>
+        </>
+      )}
+      <label>
+        Notes (optional)
+        <input name="note" maxLength={400} />
+      </label>
+      <label className="dealCheck">
+        <input name="agree" type="checkbox" required />I confirm these details
+        are correct.
+      </label>
+      <button disabled={busy}>Confirm handover</button>
     </form>
   );
 }

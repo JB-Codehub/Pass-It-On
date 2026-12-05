@@ -10,6 +10,7 @@ import {
   invitationTokenDigest,
 } from "./invitation-share";
 import { isCoordination } from "../listings/coordination.schema";
+import { activeHold } from "../listings/handover";
 import { browse, catalog } from "../listings/catalog";
 import { passwordStaffEnabled } from "../identity/staff-passkeys";
 import {
@@ -187,7 +188,7 @@ export class OperationsService {
       ).rows;
       const items = (
         await db.query(
-          `SELECT l.id,l.title,l.description,l.condition,l.price_type,l.price_amount,l.status,l.version,l.available_from,l.available_until,l.collect_by,EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND h.expires_at>now()) AS reserved,cat.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position) FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media
+          `SELECT l.id,l.title,l.description,l.condition,l.price_type,l.price_amount,l.status,l.version,l.available_from,l.available_until,l.collect_by,EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,cat.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position) FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media
  FROM listings l JOIN categories cat ON cat.id=l.category_id AND cat.community_id=l.community_id AND cat.status='ACTIVE'
  JOIN listing_media m ON m.listing_id=l.id AND m.version=l.version AND m.position=0
  WHERE l.community_id=$1 AND (l.status='PUBLISHED' OR ($2 AND l.status='PENDING_REVIEW'))
@@ -205,7 +206,7 @@ export class OperationsService {
             ? (
                 await db.query(
                   `SELECT l.id,l.title,l.description,l.category_id,l.condition,l.status,l.version,l.price_amount,l.price_type,l.moderation_reason,l.available_from,l.available_until,l.collect_by,
-                    EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND h.expires_at>now()) AS reserved,
+                    EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,
                     COALESCE((SELECT json_agg(json_build_object('id',m.id,'type',m.content_type) ORDER BY m.position) FROM listing_media m WHERE m.listing_id=l.id AND m.version=l.version),'[]') AS media
                     FROM listings l WHERE l.community_id=$1 AND l.seller_id=$2 ORDER BY l.created_at DESC,l.id`,
                   [scope, a.id],
@@ -584,7 +585,7 @@ export class OperationsService {
           if (
             (
               await db.query(
-                "SELECT FROM listing_reservations WHERE listing_id=$1 AND status='ACTIVE' AND expires_at>clock_timestamp()",
+                `SELECT FROM listing_reservations h WHERE listing_id=$1 AND status='ACTIVE' AND ${activeHold}`,
                 [cmd.id],
               )
             ).rowCount
@@ -659,7 +660,7 @@ export class OperationsService {
         if (
           (
             await db.query(
-              "SELECT FROM listing_reservations WHERE listing_id=$1 AND status='ACTIVE' AND expires_at>clock_timestamp()",
+              `SELECT FROM listing_reservations h WHERE listing_id=$1 AND status='ACTIVE' AND ${activeHold}`,
               [cmd.id],
             )
           ).rowCount
