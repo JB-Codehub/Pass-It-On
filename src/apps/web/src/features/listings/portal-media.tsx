@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Image from "next/image";
+import { Feedback } from "../feedback/feedback";
 import type { Workspace, Send } from "./portal-types";
 export type Upload = { name: string; kind: "image" | "video"; url: string };
 export function initials(name: string) {
@@ -103,7 +104,7 @@ export function UploadZone({
           </>
         )}
       </button>
-      {error && <p role="alert">{error}</p>}
+      <Feedback>{error}</Feedback>
     </>
   );
 }

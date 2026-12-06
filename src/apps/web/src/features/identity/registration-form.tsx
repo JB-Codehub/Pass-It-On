@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { Feedback } from "../feedback/feedback";
 import { useState } from "react";
 import {
   QueryClient,
@@ -43,6 +45,8 @@ const fields = [
   ["unit", "Unit", "text", "off"],
 ] as const;
 function Form({ token, staff }: { token: string; staff: boolean }) {
+  const router = useRouter();
+  const [failure, setFailure] = useState("");
   const {
     register,
     handleSubmit,
@@ -61,6 +65,12 @@ function Form({ token, staff }: { token: string; staff: boolean }) {
   const [key] = useState(() => crypto.randomUUID());
   const submit = useMutation({
     retry: false,
+    onError: (error) =>
+      setFailure(
+        error instanceof TypeError
+          ? "Connection unavailable. Please try again."
+          : error.message,
+      ),
     mutationFn: async (values: Fields) => {
       const response = await fetch("/api/v1/auth/register", {
         method: "POST",
@@ -77,13 +87,13 @@ function Form({ token, staff }: { token: string; staff: boolean }) {
         );
       }
       if (staff) {
-        window.location.replace("/login");
+        router.replace("/login");
         return;
       }
       const member = await fetch("/api/v1/auth/me", {
         cache: "no-store",
       }).catch(() => null);
-      window.location.replace(
+      router.replace(
         member?.ok && (await member.json()).status === "APPROVED"
           ? "/marketplace"
           : "/pending",
@@ -137,11 +147,7 @@ function Form({ token, staff }: { token: string; staff: boolean }) {
                 />
               </label>
             )}
-            {errors[name] && (
-              <p id={name + "-error"} role="alert">
-                {errors[name]?.message}
-              </p>
-            )}
+            <Feedback id={name + "-error"}>{errors[name]?.message}</Feedback>
           </div>
         ),
       )}
@@ -158,13 +164,7 @@ function Form({ token, staff }: { token: string; staff: boolean }) {
           </select>
         </label>
       )}
-      {submit.isError && (
-        <p role="alert">
-          {submit.error instanceof TypeError
-            ? "Connection unavailable. Please try again."
-            : submit.error.message}
-        </p>
-      )}
+      <Feedback reserve>{failure}</Feedback>
       <button disabled={submit.isPending || submit.isSuccess}>
         {submit.isPending
           ? "Registering…"

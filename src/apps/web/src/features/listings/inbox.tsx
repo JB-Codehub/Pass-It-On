@@ -8,6 +8,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { Icon } from "../administration/shop-shell";
+import { Feedback } from "../feedback/feedback";
 import type { Send, Workspace } from "./portal-types";
 import { displayTime, priceRange } from "./pickup";
 
@@ -146,13 +147,21 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
     return (
       <section>
         <h1>Transactions</h1>
+        <Feedback tone="warning">
+          {result.isRefetchError && (
+            <>
+              Couldn’t refresh transactions. Showing the last loaded results.{" "}
+              <button onClick={() => result.refetch()}>Retry</button>
+            </>
+          )}
+        </Feedback>
         {result.isPending ? (
           <p role="status">Loading transactions…</p>
-        ) : result.isError ? (
-          <p role="alert">
+        ) : result.isLoadingError ? (
+          <Feedback>
             Transactions unavailable.{" "}
             <button onClick={() => result.refetch()}>Retry</button>
-          </p>
+          </Feedback>
         ) : !reservations.length ? (
           <p className="shopEmpty">
             Confirmed reservations and completed handovers appear here.
@@ -211,11 +220,19 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
         </button>
       )}
       <h1>{initialMode === "Transactions" ? "Handover" : "Chat"}</h1>
-      {result.isError && (
-        <p role="alert">
+      <Feedback tone="warning">
+        {result.isRefetchError && (
+          <>
+            Couldn’t refresh conversations. Showing the last loaded messages.{" "}
+            <button onClick={() => result.refetch()}>Retry</button>
+          </>
+        )}
+      </Feedback>
+      {result.isLoadingError && (
+        <Feedback>
           Unable to load your conversations.{" "}
           <button onClick={() => result.refetch()}>Retry</button>
-        </p>
+        </Feedback>
       )}
       {result.isPending && <p role="status">Loading conversations…</p>}
       {!result.isPending && !result.isError && !thread && (
@@ -645,7 +662,7 @@ function DisputeForm({
             aria-invalid={!!errors.description}
           />
         </label>
-        {errors.description && <p role="alert">{errors.description.message}</p>}
+        <Feedback>{errors.description?.message}</Feedback>
         <button disabled={busy}>Submit dispute</button>
       </form>
     </details>
@@ -769,7 +786,7 @@ function RescheduleControls({
         Reason (optional)
         <input name="reason" maxLength={400} />
       </label>
-      {error && <p role="alert">{error}</p>}
+      <Feedback>{error}</Feedback>
       <div className="formActions">
         <button disabled={busy}>Send proposed time</button>
         <button

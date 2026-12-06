@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Feedback } from "../feedback/feedback";
 import Link from "next/link";
 
 import { CommunityForm, CommunitySummary } from "./community-settings";
@@ -70,7 +71,6 @@ export default function AdminHome({
   const command = useCallback(
     async (body: Record<string, unknown>) => {
       setBusy(true);
-      setError("");
       const signature = JSON.stringify(body);
       if (retry.current.signature !== signature)
         retry.current = { signature, key: crypto.randomUUID() };
@@ -94,6 +94,7 @@ export default function AdminHome({
           return;
         }
         const result = await response.json();
+        setError("");
         retry.current.signature = "";
         router.refresh();
         return result;
@@ -125,6 +126,7 @@ export default function AdminHome({
       send={command}
       tab={tab}
       go={(name) => {
+        setError("");
         if (name === "Deal oversight") {
           router.push("/admin/deals");
           return;
@@ -336,7 +338,7 @@ export default function AdminHome({
                     return !!result;
                   }}
                 />
-                {error && <p role="alert">{error}</p>}
+                <Feedback>{error}</Feedback>
               </FormDialog>
             )}
             {inspectCommunity && data.scope && (
@@ -544,7 +546,7 @@ export default function AdminHome({
         {tab === "Community" && (
           <>{resident && <CommunitySummary details={data.details} />}</>
         )}
-        {error && !communityForm && <p role="alert">{error}</p>}
+        <Feedback>{!communityForm ? error : undefined}</Feedback>
       </div>
     </Shell>
   );

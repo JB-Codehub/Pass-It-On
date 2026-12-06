@@ -2,14 +2,20 @@
 import Image from "next/image";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
 import { PasswordField } from "../../../features/identity/password-field";
+import { Feedback } from "../../../features/feedback/feedback";
 export default function Login() {
+  const router = useRouter();
   const {
     register,
     handleSubmit,
     formState: { isSubmitting },
   } = useForm<{ phone: string; password: string }>();
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState<{
+    text: string;
+    tone: "error" | "warning";
+  }>();
   return (
     <section className="signSpread">
       <Image
@@ -26,7 +32,6 @@ export default function Login() {
         <form
           method="post"
           onSubmit={handleSubmit(async (values) => {
-            setError("");
             try {
               const r = await fetch("/api/v1/auth/login", {
                 method: "POST",
@@ -34,16 +39,28 @@ export default function Login() {
                 body: JSON.stringify(values),
               });
               if (!r.ok) {
-                setError(
+                setMessage(
                   r.status === 429
-                    ? "Too many attempts. Try again later."
-                    : "Check your phone number and password.",
+                    ? {
+                        text: "Too many attempts. Try again later.",
+                        tone: "warning",
+                      }
+                    : {
+                        text:
+                          r.status >= 500
+                            ? "Sign-in is temporarily unavailable. Try again."
+                            : "Check your phone number, username, and password.",
+                        tone: "error",
+                      },
                 );
                 return;
               }
-              window.location.replace((await r.json()).redirect);
+              router.replace((await r.json()).redirect);
             } catch {
-              setError("Connection unavailable. Try again.");
+              setMessage({
+                text: "Connection unavailable. Try again.",
+                tone: "error",
+              });
             }
           })}
         >
@@ -61,8 +78,17 @@ export default function Login() {
             registration={register("password")}
             autoComplete="current-password"
           />
-          {error && <p role="alert">{error}</p>}
-          <button disabled={isSubmitting}>Sign in</button>
+          <div className="feedbackSlotReserved">
+            <Feedback>
+              {message?.tone === "error" ? message.text : undefined}
+            </Feedback>
+            <Feedback tone="warning">
+              {message?.tone === "warning" ? message.text : undefined}
+            </Feedback>
+          </div>
+          <button disabled={isSubmitting}>
+            {isSubmitting ? "Signing in…" : "Sign in"}
+          </button>
         </form>
       </div>
     </section>

@@ -83,13 +83,17 @@ try {
     { NODE_ENV: "production" },
   );
   await ready(origin + "/login");
-  const cucumber = run([
-    "node_modules/@cucumber/cucumber/bin/cucumber.js",
-    "src/tests/features/*.feature",
-    "--import",
-    "src/tests/steps/*.mjs",
-  ]);
-  const [code] = await once(cucumber, "exit");
+  const task = run(
+    process.argv.includes("--screen-gallery")
+      ? ["scripts/screen-gallery.mjs"]
+      : [
+          "node_modules/@cucumber/cucumber/bin/cucumber.js",
+          "src/tests/features/*.feature",
+          "--import",
+          "src/tests/steps/*.mjs",
+        ],
+  );
+  const [code] = await once(task, "exit");
   process.exitCode = code ?? 1;
 } finally {
   await Promise.all(

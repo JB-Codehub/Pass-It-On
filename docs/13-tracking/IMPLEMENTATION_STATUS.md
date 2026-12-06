@@ -81,3 +81,11 @@ Migration 012 links new pickups to their reservations and records missed outcome
 Coverage maps to FRM-029, FRM-033, AC-UX-15-02, AC-UX-16-02, AC-UX-33-02/03 and AC-TXN-002. It includes early and duplicate reports, cross-community denial, protected expiry, scoped evidence, stale staff decisions, escalation, releasing without settlement and opening a new reservation after release.
 
 Local verification passed for lint, typecheck, build, 15 unit tests, 3 isolated PostgreSQL integration tests, and 14 Cucumber scenarios with 65 steps. The deal review passed at 390px and 1440px. Hosted release awaits owner approval.
+
+## Screen gallery and inline feedback
+
+The [screen gallery](../14-screen-gallery/README.md) records the current local application and the five synthetic design references at desktop and mobile sizes. Each row identifies the actual route, tab, dialog or workflow state. Captures use an isolated local database with synthetic data. QR codes and invitation URLs are masked.
+
+Sign-in errors, temporary rate-limit warnings and key workspace failure states use labelled inline feedback. Sign-in preserves field values and keeps its submit button in place after a failure. Marketplace, chat, transactions and notification lists preserve their last loaded content if a refresh fails. The mobile invitation dialog keeps the QR code inside its frame, and invitation actions move below the details on narrow screens.
+
+Verified 108 linked JPEGs for 54 screens and states at 1440px and 390px. The gallery checks for horizontal overflow and confirms that the invitation QR fits the dialog. Lint, typecheck, build, 15 unit tests, 3 PostgreSQL integration tests and 15 Cucumber scenarios with 68 steps passed on the local verification runs.

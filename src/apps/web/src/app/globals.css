@@ -1,4 +1,32 @@
 @import "tailwindcss";
+.feedbackSlotReserved {
+  min-block-size: 5.25rem;
+  margin-block: 0.5rem 0.75rem;
+}
+.feedbackMessage {
+  border: 1px solid #d7acaa;
+  border-inline-start-width: 4px;
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  background: #fff3f2;
+  color: #752625;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.feedbackMessage[data-tone="warning"] {
+  background: #fff8e5;
+  border-color: #d7bb78;
+  color: #614300;
+}
+.feedbackMessage[data-tone="success"] {
+  background: #eff7eb;
+  border-color: #a5c399;
+  color: #204f35;
+}
+.feedbackMessage button {
+  margin-inline-start: 0.5rem;
+}
 :root {
   --ink: #193f32;
   --sand: #f6f3e9;

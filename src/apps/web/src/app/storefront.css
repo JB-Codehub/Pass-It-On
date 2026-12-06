@@ -771,6 +771,9 @@ body:has(.storefront) main {
   border-radius: 15px;
   padding: 16px;
 }
+.conversation .demoRow {
+  flex-wrap: wrap;
+}
 .messageFeed {
   display: flex;
   flex-direction: column;
@@ -1181,11 +1184,11 @@ a.communityCard:hover {
   align-content: start;
 }
 @media (max-width: 600px) {
-  .studioFields .availabilityFields label {
+  :is(.studioFields, .publishForm) .availabilityFields label {
     flex-basis: 100%;
     min-width: 0;
   }
-  .studioFields input[type="datetime-local"] {
+  :is(.studioFields, .publishForm) input[type="datetime-local"] {
     min-width: 0;
     max-width: 100%;
   }
@@ -1201,6 +1204,12 @@ a.communityCard:hover {
 }
 .invitationList .demoRow {
   margin: 8px 0 0;
+}
+.invitationList .inviteRowActions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .invitationForm.publishForm {
   border: 0;
@@ -1228,6 +1237,7 @@ a.communityCard:hover {
 .invitationQR canvas {
   display: block;
   width: 100%;
+  max-width: 100%;
   height: auto;
 }
 .invitationQR canvas[hidden] {
@@ -1251,6 +1261,13 @@ a.communityCard:hover {
   gap: 8px;
 }
 @media (max-width: 600px) {
+  .invitationList .demoRow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .inviteRowActions {
+    grid-column: 2 / -1;
+  }
   .invitationShare {
     grid-template-columns: minmax(0, 1fr);
   }

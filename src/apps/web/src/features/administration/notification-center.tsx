@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import type { Send, Workspace } from "../listings/portal-types";
 import { Icon } from "./shop-shell";
+import { Feedback } from "../feedback/feedback";
 type Preferences = {
   announcements: boolean;
   chat: boolean;
@@ -120,13 +121,21 @@ function Notifications({ data, send, open }: Props) {
           Unread
         </button>
       </div>
+      <Feedback tone="warning">
+        {query.isRefetchError && (
+          <>
+            Couldn’t refresh notifications. Showing the last loaded updates.{" "}
+            <button onClick={() => query.refetch()}>Retry</button>
+          </>
+        )}
+      </Feedback>
       {query.isPending ? (
         <p role="status">Loading notifications…</p>
-      ) : query.isError ? (
-        <p role="alert">
+      ) : query.isLoadingError ? (
+        <Feedback>
           Notifications unavailable.{" "}
           <button onClick={() => query.refetch()}>Retry</button>
-        </p>
+        </Feedback>
       ) : items.length ? (
         items.map((n) => (
           <div className="demoRow" key={n.id}>

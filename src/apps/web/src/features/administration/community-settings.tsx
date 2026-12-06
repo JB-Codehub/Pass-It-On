@@ -1,4 +1,5 @@
 "use client";
+import { Feedback } from "../feedback/feedback";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Icon } from "./shop-shell";
@@ -206,7 +207,7 @@ export function CommunityForm({
           </label>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      <Feedback>{error}</Feedback>
       <button disabled={isSubmitting}>
         {create ? "Save draft" : "Save community settings"}
       </button>

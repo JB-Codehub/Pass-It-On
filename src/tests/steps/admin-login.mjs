@@ -120,8 +120,77 @@ Then(
     );
     assert.equal(new URL(this.page.url()).pathname, "/login");
     assert.equal(
-      await this.page.locator(".signSpread form").getByRole("alert").count(),
-      0,
+      (
+        await this.page
+          .locator(".signSpread form")
+          .getByRole("alert")
+          .textContent()
+      ).trim(),
+      "",
     );
+  },
+);
+
+When("sign-in is rejected and then rate limited", async function () {
+  const page = this.page;
+  const endpoint = "**/api/v1/auth/login";
+  await page.getByLabel("Phone number or username").fill("synthetic.resident");
+  await page
+    .locator("form")
+    .evaluate((form) => form.setAttribute("data-same-document", "true"));
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  this.signInButtonY = (await submit.boundingBox()).y;
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 401, json: { message: "Synthetic response" } }),
+  );
+  await submit.click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Check your phone number" })
+    .waitFor();
+  assert.equal((await submit.boundingBox()).y, this.signInButtonY);
+  await page.unroute(endpoint);
+  await page.route(endpoint, async (route) => {
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "Check your phone number" })
+      .waitFor();
+    await route.fulfill({
+      status: 429,
+      json: { message: "Synthetic response" },
+    });
+  });
+  await submit.click();
+});
+
+Then(
+  "the error and warning use the same space and preserve the form",
+  async function () {
+    const page = this.page;
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Too many attempts" })
+      .waitFor();
+    assert.equal(
+      (
+        await page
+          .getByRole("button", { name: "Sign in", exact: true })
+          .boundingBox()
+      ).y,
+      this.signInButtonY,
+    );
+    assert.equal(
+      await page.locator('form[data-same-document="true"]').count(),
+      1,
+    );
+    assert.equal(
+      await page.getByLabel("Phone number or username").inputValue(),
+      "synthetic.resident",
+    );
+    assert.equal(
+      await page.getByLabel("Password", { exact: true }).inputValue(),
+      "Synthetic-test-password",
+    );
+    assert.equal(new URL(page.url()).pathname, "/login");
   },
 );

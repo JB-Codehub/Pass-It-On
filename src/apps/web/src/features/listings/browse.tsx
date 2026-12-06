@@ -7,6 +7,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { Icon } from "../administration/shop-shell";
+import { Feedback } from "../feedback/feedback";
 import { Gallery } from "./gallery";
 import type { Workspace, Product } from "./portal-types";
 export function Tiles({
@@ -261,12 +262,20 @@ function Results({ data, query, popular, search, contact }: BrowseProps) {
           </form>
         </div>
       )}
-      {result.isError ? (
-        <p role="alert">
+      <Feedback tone="warning">
+        {result.isRefetchError && (
+          <>
+            Couldn’t refresh listings. Showing the last loaded results.{" "}
+            <button onClick={() => result.refetch()}>Retry</button>
+          </>
+        )}
+      </Feedback>
+      {result.isLoadingError ? (
+        <Feedback>
           Marketplace unavailable.{" "}
           <button onClick={() => result.refetch()}>Retry</button>
-        </p>
-      ) : result.isFetching ? (
+        </Feedback>
+      ) : result.isPending ? (
         <p role="status">Loading listings…</p>
       ) : (
         <>

@@ -13,6 +13,7 @@
 ## Implementation specifications
 
 - [Page registry](PAGE_REGISTRY.md)
+- [Screen gallery and navigation guide](14-screen-gallery/README.md)
 - [Form registry](FORM_REGISTRY.md)
 - [Feature specifications](features/)
 - [Page specifications](pages/)

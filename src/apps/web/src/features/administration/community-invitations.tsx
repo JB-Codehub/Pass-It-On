@@ -1,4 +1,5 @@
 "use client";
+import { Feedback } from "../feedback/feedback";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toCanvas } from "qrcode";
@@ -12,7 +13,7 @@ type Invite = {
   use_count: number;
   max_uses: number;
   revoked_at: string | null;
-  expired:boolean;
+  expired: boolean;
 };
 type SharedInvite = {
   token: string;
@@ -80,7 +81,7 @@ export function CommunityInvitations({
                 </div>
                 <span className="statusPill">{status}</span>
                 {status === "Active" && (
-                  <>
+                  <div className="inviteRowActions">
                     <button
                       className="outlineAction"
                       onClick={() => setDialog(invite.id)}
@@ -104,7 +105,7 @@ export function CommunityInvitations({
                     >
                       Revoke
                     </button>
-                  </>
+                  </div>
                 )}
               </li>
             );
@@ -162,7 +163,7 @@ export function CommunityInvitations({
                   ))}
                 </select>
               </label>
-              {notice && <p role="alert">{notice}</p>}
+              <Feedback>{notice}</Feedback>
               <div className="formActions">
                 <button disabled={isSubmitting || busy}>
                   Create QR &amp; link
@@ -215,6 +216,7 @@ function ShareInvitation({
           return;
         }
         setShared(await response.json());
+        setError("");
       } catch (e) {
         if (!(e instanceof DOMException && e.name === "AbortError"))
           setError(
@@ -228,12 +230,11 @@ function ShareInvitation({
   if (error)
     return (
       <div>
-        <p role="alert">{error}</p>
+        <Feedback>{error}</Feedback>
         <div className="formActions">
           <button
             className="outlineAction"
             onClick={() => {
-              setError("");
               setAttempt((v) => v + 1);
             }}
           >
@@ -254,13 +255,18 @@ function InvitationShare({ url, data }: { url: string; data: SharedInvite }) {
   const [status, setStatus] = useState(""),
     [ready, setReady] = useState(false);
   useEffect(() => {
-    if (canvas.current)
-      toCanvas(canvas.current, url, {
+    const surface = canvas.current;
+    if (surface)
+      toCanvas(surface, url, {
         width: 480,
         margin: 4,
         errorCorrectionLevel: "M",
       })
-        .then(() => setReady(true))
+        .then(() => {
+          surface.style.removeProperty("width");
+          surface.style.removeProperty("height");
+          setReady(true);
+        })
         .catch(() =>
           setStatus("Couldn’t draw the QR code. You can still copy the link."),
         );

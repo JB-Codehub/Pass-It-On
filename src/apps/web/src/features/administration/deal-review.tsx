@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { displayTime } from "../listings/pickup";
+import { Feedback } from "../feedback/feedback";
 
 export type DisputeCase = {
   id: string;
@@ -74,7 +75,6 @@ export function DealReview({
     });
     if (receipt.current?.body !== body)
       receipt.current = { body, id: crypto.randomUUID() };
-    setMessage("");
     try {
       const response = await fetch("/api/v1/workspace", {
         method: "POST",
@@ -93,6 +93,7 @@ export function DealReview({
         );
         return;
       }
+      setMessage("");
       setSavedVersion(item.version);
       reset();
       router.refresh();
@@ -192,11 +193,13 @@ export function DealReview({
               <input type="checkbox" {...register("confirmed")} required />I
               confirm this decision.
             </label>
-            {message && <p role="alert">{message}</p>}
+            <Feedback reserve>{message}</Feedback>
             <button disabled={isSubmitting}>Save decision</button>
           </form>
         )}
-      {savedVersion !== undefined && <p role="status">Decision saved.</p>}
+      <Feedback tone="success">
+        {savedVersion !== undefined ? "Decision saved." : undefined}
+      </Feedback>
     </>
   );
 }

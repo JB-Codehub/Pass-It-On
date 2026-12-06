@@ -1,5 +1,5 @@
 # Page registry
-Each page is a target specification; route mapping proposed. Starter status indicates source only, not passing tests.
+This registry records target pages and routes. Use the [screen gallery](14-screen-gallery/README.md) for the currently reachable screens, the actual menu paths, and desktop and mobile images. A working tab or dialog can cover part of a target page before its dedicated route is implemented.
 | ID | Page | Route | Role | Status |
 |---|---|---|---|---|
 | UX-01 | [WELCOME](pages/UX-01_WELCOME.md) | `/` | Guest | Implemented |
