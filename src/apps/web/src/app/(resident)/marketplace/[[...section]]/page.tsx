@@ -25,7 +25,9 @@ export default async function Marketplace({
           ? "Home"
           : section === "my-posts"
             ? "Post & Sell"
-            : "Marketplace"
+            : section === "saved"
+              ? "Saved items"
+              : "Marketplace"
       }
       resident
     />

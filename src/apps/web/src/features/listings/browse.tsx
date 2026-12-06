@@ -1,56 +1,63 @@
 "use client";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query";
 import { Icon } from "../administration/shop-shell";
 import { Feedback } from "../feedback/feedback";
 import { Gallery } from "./gallery";
-import type { Workspace, Product } from "./portal-types";
+import { SaveButton } from "./save-button";
+import type { Workspace, Product, Send } from "./portal-types";
 export function Tiles({
   items,
   select,
+  bookmark,
 }: {
   items: Product[];
   select: (item: Product) => void;
+  bookmark?: (item: Product) => ReactNode;
 }) {
   return (
     <div className="shopGrid">
       {items.map((i) => (
-        <button className="shopTile" key={i.id} onClick={() => select(i)}>
-          <span className="tileImage">
-            <Image
-              src={"/api/v1/media/" + i.media[0].id}
-              alt=""
-              width={450}
-              height={330}
-              unoptimized
-            />
-            <small>
-              {i.reserved
-                ? "Reserved"
-                : i.price_type === "FREE"
-                  ? "Giveaway"
-                  : i.price_type === "NEGOTIABLE"
-                    ? "Negotiable"
-                    : "Fixed price"}
-            </small>
-          </span>
-          <span className="tileBody">
-            <strong>
-              {i.price_type === "FREE"
-                ? "Free"
-                : "AED " + Number(i.price_amount).toLocaleString("en-AE")}
-            </strong>
-            <b>{i.title}</b>
-            <small>
-              {i.condition} · {i.category}
-            </small>
-          </span>
-        </button>
+        <div className="shopTileWrap" key={i.id}>
+          <button className="shopTile" onClick={() => select(i)}>
+            <span className="tileImage">
+              <Image
+                src={"/api/v1/media/" + i.media[0].id}
+                alt=""
+                width={450}
+                height={330}
+                unoptimized
+              />
+              <small>
+                {i.reserved
+                  ? "Reserved"
+                  : i.price_type === "FREE"
+                    ? "Giveaway"
+                    : i.price_type === "NEGOTIABLE"
+                      ? "Negotiable"
+                      : "Fixed price"}
+              </small>
+            </span>
+            <span className="tileBody">
+              <strong>
+                {i.price_type === "FREE"
+                  ? "Free"
+                  : "AED " + Number(i.price_amount).toLocaleString("en-AE")}
+              </strong>
+              <b>{i.title}</b>
+              <small>
+                {i.condition} · {i.category}
+              </small>
+            </span>
+          </button>
+          {bookmark?.(i)}
+        </div>
       ))}
     </div>
   );
@@ -60,9 +67,11 @@ type BrowseProps = {
   query: string;
   popular: string[];
   search: (q: string) => void;
+  send: Send;
   contact: (id: string, mode: "Chat" | "Appointment" | "Reservation") => void;
 };
-function Results({ data, query, popular, search, contact }: BrowseProps) {
+function Results({ data, query, popular, search, contact, send }: BrowseProps) {
+  const client = useQueryClient();
   const [category, setCategory] = useState(""),
     [condition, setCondition] = useState(""),
     [price, setPrice] = useState(""),
@@ -94,6 +103,38 @@ function Results({ data, query, popular, search, contact }: BrowseProps) {
       return r.json();
     },
   });
+  function bookmark(item: Product, compact = false) {
+    if (!data.canPost) return null;
+    return (
+      <SaveButton
+        title={item.title}
+        saved={!!item.saved}
+        compact={compact}
+        change={async (saved) => {
+          const updated = await send({
+            operation: "set-saved-item",
+            communityId: data.scope,
+            listingId: item.id,
+            saved,
+          });
+          if (!updated) return;
+          select((current) =>
+            current?.id === item.id ? { ...current, saved } : current,
+          );
+          client.setQueriesData<{ items: Product[]; total: number }>(
+            { queryKey: ["catalog"] },
+            (current) =>
+              current && {
+                ...current,
+                items: current.items.map((row) =>
+                  row.id === item.id ? { ...row, saved } : row,
+                ),
+              },
+          );
+        }}
+      />
+    );
+  }
   if (selected)
     return (
       <>
@@ -102,6 +143,7 @@ function Results({ data, query, popular, search, contact }: BrowseProps) {
         </button>
         <Gallery
           item={selected}
+          bookmark={bookmark(selected)}
           contact={
             data.canPost && !data.mine?.some((p) => p.id === selected.id)
               ? (mode) => contact(selected.id, mode)
@@ -284,7 +326,11 @@ function Results({ data, query, popular, search, contact }: BrowseProps) {
             {query ? " matching “" + query + "”" : ""}
           </p>
           {result.data?.items.length ? (
-            <Tiles items={result.data.items} select={select} />
+            <Tiles
+              items={result.data.items}
+              select={select}
+              bookmark={(item) => bookmark(item, true)}
+            />
           ) : (
             <p className="shopEmpty">
               {data.scope

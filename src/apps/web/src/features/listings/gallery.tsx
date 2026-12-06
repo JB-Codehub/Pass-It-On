@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Icon } from "../administration/shop-shell";
 import { displayTime, priceRange } from "./pickup";
@@ -8,9 +8,11 @@ const source = (id: string) => "/api/v1/media/" + id;
 export function Gallery({
   item,
   contact,
+  bookmark,
 }: {
   item: Product;
   contact?: (mode: "Chat" | "Appointment" | "Reservation") => void;
+  bookmark?: ReactNode;
 }) {
   const range =
     item.price_type === "NEGOTIABLE" ? priceRange(item.price_amount) : null;
@@ -69,6 +71,7 @@ export function Gallery({
       <div>
         <p className="overline">{item.category}</p>
         <h2>{item.title}</h2>
+        {bookmark}
         <p className="price">
           {item.price_type === "FREE" ? "Free" : "AED " + item.price_amount}
         </p>

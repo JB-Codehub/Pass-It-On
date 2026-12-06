@@ -45,6 +45,13 @@ const postFields = {
 };
 export const commands = z
   .discriminatedUnion("operation", [
+    scope
+      .extend({
+        operation: z.literal("set-saved-item"),
+        listingId: z.uuid(),
+        saved: z.boolean(),
+      })
+      .strict(),
     versioned
       .extend({
         operation: z.literal("review-handover-dispute"),

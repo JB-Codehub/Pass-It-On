@@ -5,6 +5,7 @@ const routes = new Set([
   "auth/me",
   "conversations",
   "notifications",
+  "favorites",
   "staff/device",
   "staff/device/options",
   "staff/device/verify",

@@ -1,8 +1,8 @@
 # UX-12 — Saved Items
-Route: `/saved`. Actor: Resident. Status: Planned.
+Route: `/saved` or **Saved items** in the resident menu. Actor: Approved resident. Status: Implemented locally.
 
 ## Objective and displayed data
-Saved item grid with unavailable states, remove action..
+Save from a listing card or detail page using the heart. Reopen available listings from the Saved Items grid or remove a bookmark. A sold, withdrawn, archived or otherwise ineligible listing appears as “Listing unavailable” without its title, price, description or media.
 
 ## Layout and interactions
 Resident/public shell, open content sections, clear primary action, mobile single column where appropriate, bottom navigation only for authenticated resident. Follow [design system](../02-design-system/DESIGN_SYSTEM.md). Use explicit keyboard focus, accessible controls, 44px touch targets, reduced motion; no decorative motion that delays action.
@@ -11,7 +11,7 @@ Resident/public shell, open content sections, clear primary action, mobile singl
 No editable form; read-only content and navigation.
 
 ## Data and state
-Use authorized session and community context; remote data TanStack Query, URL for applied filters, local form state via React Hook Form. See [API](../01-architecture/API_DESIGN.md). Do not fabricate data for unimplemented sections.
+The API derives the resident and community from the active session. TanStack Query fetches each page of bookmarks. Saving or removing uses an explicit desired state and the existing authenticated command workflow. See the [API contract](../01-architecture/API_DESIGN.md).
 
 ## Loading and recovery
 Initial skeleton, empty state, retryable error, no private data on forbidden/expired session, scope-safe cache clear, preserve safe input on recoverable failures. For destructive actions confirm consequences; server response determines final state.

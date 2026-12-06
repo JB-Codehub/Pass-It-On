@@ -13,7 +13,7 @@ This registry records target pages and routes. Use the [screen gallery](14-scree
 | UX-09 | [LISTING_DETAILS](pages/UX-09_LISTING_DETAILS.md) | `/listing/[id]` | Approved resident | Starter source; partial/unverified |
 | UX-10 | [CREATE_LISTING](pages/UX-10_CREATE_LISTING.md) | `/sell` | Approved resident | Starter source; partial/unverified |
 | UX-11 | [MY_LISTINGS](pages/UX-11_MY_LISTINGS.md) | `/my-listings` | Resident | Starter source; partial/unverified |
-| UX-12 | [SAVED_ITEMS](pages/UX-12_SAVED_ITEMS.md) | `/saved` | Resident | Planned |
+| UX-12 | [SAVED_ITEMS](pages/UX-12_SAVED_ITEMS.md) | `/saved` | Approved resident | Implemented locally |
 | UX-13 | [INBOX](pages/UX-13_INBOX.md) | `/inbox` | Resident | Planned |
 | UX-14 | [CONVERSATION](pages/UX-14_CONVERSATION.md) | `/inbox/[id]` | Participant | Planned |
 | UX-15 | [APPOINTMENTS](pages/UX-15_APPOINTMENTS.md) | `/activity?tab=appointments` | Participant | Planned |

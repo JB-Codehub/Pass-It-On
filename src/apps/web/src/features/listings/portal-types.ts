@@ -11,6 +11,7 @@ export type Product = {
   category: string;
   media: Media[];
   reserved?: boolean;
+  saved?: boolean;
   available_from?: string | null;
   available_until?: string | null;
   collect_by?: string | null;

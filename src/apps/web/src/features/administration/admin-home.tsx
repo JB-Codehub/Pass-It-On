@@ -17,6 +17,7 @@ import {
 import { NotificationCenter } from "./notification-center";
 import { Inbox } from "../listings/inbox";
 import { PostList } from "../listings/post-list";
+import { SavedItems } from "../listings/saved-items";
 import { Gallery } from "../listings/gallery";
 import type { Workspace, Product, Send } from "../listings/portal-types";
 import { CommunityInvitations } from "./community-invitations";
@@ -96,7 +97,7 @@ export default function AdminHome({
         const result = await response.json();
         setError("");
         retry.current.signature = "";
-        router.refresh();
+        if (body.operation !== "set-saved-item") router.refresh();
         return result;
       } catch {
         setError("Connection unavailable. Try again.");
@@ -156,6 +157,16 @@ export default function AdminHome({
             query={query}
             popular={popular}
             search={search}
+            contact={contact}
+            send={command}
+          />
+        )}
+        {tab === "Saved items" && resident && data.canPost && (
+          <SavedItems
+            key={data.scope}
+            data={data}
+            send={command}
+            browse={() => setTab("Marketplace")}
             contact={contact}
           />
         )}

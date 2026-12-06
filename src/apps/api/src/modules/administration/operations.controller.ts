@@ -110,6 +110,11 @@ export class OperationsController {
   shareInvitation(@Headers("cookie") cookie: string, @Param("id") id: string) {
     return this.operations.shareInvitation(cookie, id);
   }
+  @Get("favorites")
+  @Header("Cache-Control", "private, no-store")
+  favorites(@Headers("cookie") cookie: string, @Query() query: unknown) {
+    return this.operations.favorites(cookie, query);
+  }
   @Get("notifications")
   @Header("Cache-Control", "private, no-store")
   notifications(@Headers("cookie") cookie: string) {

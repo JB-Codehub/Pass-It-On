@@ -1,6 +1,6 @@
 # Pass It On screen gallery
 
-54 screens and representative workflow states, each captured at 1440px desktop and 390px mobile.
+56 screens and representative workflow states, each captured at 1440px desktop and 390px mobile.
 
 The public access, resident and administration sections show the running local app with isolated synthetic data. The design references use built-in reference fixtures. Invitation credentials and QR codes are masked. Screenshots record visible states at capture time.
 
@@ -30,6 +30,8 @@ The [page registry](../PAGE_REGISTRY.md) lists the target routes and remaining s
 | Marketplace results | /marketplace | [Desktop](images/marketplace-desktop.jpg) | [Mobile](images/marketplace-mobile.jpg) |
 | Expanded marketplace filters | Marketplace → Filters | [Desktop](images/marketplace-filters-desktop.jpg) | [Mobile](images/marketplace-filters-mobile.jpg) |
 | Listing details and gallery | Marketplace → listing | [Desktop](images/listing-details-desktop.jpg) | [Mobile](images/listing-details-mobile.jpg) |
+| Saved items | /saved or resident menu → Saved items | [Desktop](images/saved-items-desktop.jpg) | [Mobile](images/saved-items-mobile.jpg) |
+| Unavailable saved item | Saved items → Unavailable listing | [Desktop](images/saved-unavailable-desktop.jpg) | [Mobile](images/saved-unavailable-mobile.jpg) |
 | Resident offers and services | Marketplace workspace → Offers & services | [Desktop](images/resident-services-desktop.jpg) | [Mobile](images/resident-services-mobile.jpg) |
 | Resident announcements | Marketplace workspace → Announcements | [Desktop](images/resident-announcements-desktop.jpg) | [Mobile](images/resident-announcements-mobile.jpg) |
 | Resident community information | Marketplace workspace → Community | [Desktop](images/resident-community-desktop.jpg) | [Mobile](images/resident-community-mobile.jpg) |

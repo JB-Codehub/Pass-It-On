@@ -163,6 +163,14 @@ export function Shell({
           ))}
           {messaging && (
             <div className="sideGroup">
+              {!staff && (
+                <button
+                  aria-current={tab === "Saved items" ? "page" : undefined}
+                  onClick={() => nav("Saved items")}
+                >
+                  <Icon name="heart" /> Saved items
+                </button>
+              )}
               <button
                 aria-current={tab === "Chat" ? "page" : undefined}
                 onClick={() => nav("Chat")}

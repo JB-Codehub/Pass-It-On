@@ -169,7 +169,8 @@ Then(
     await this.buyer.reload();
     assert.equal(
       await this.buyer
-        .getByRole("button", { name: /Demo reading lamp/ })
+        .locator(".shopTile")
+        .filter({ hasText: "Demo reading lamp" })
         .count(),
       0,
     );
@@ -188,7 +189,10 @@ Then(
   "the neighbour can browse its photos and play its private video",
   async function () {
     await this.buyer.reload();
-    await this.buyer.getByRole("button", { name: /Demo reading lamp/ }).click();
+    await this.buyer
+      .locator(".shopTile")
+      .filter({ hasText: "Demo reading lamp" })
+      .click();
     await this.buyer
       .getByRole("heading", { name: "Demo reading lamp" })
       .waitFor();
@@ -334,7 +338,10 @@ Then(
     await search.fill("reading lamp");
     await p.getByRole("button", { name: "Search listings" }).click();
     await p.getByLabel("Sort by").selectOption("low");
-    await p.getByRole("button", { name: /Demo reading lamp/ }).waitFor();
+    await p
+      .locator(".shopTile")
+      .filter({ hasText: "Demo reading lamp" })
+      .waitFor();
     await p.getByRole("button", { name: "Fair", exact: true }).click();
     await p.getByText("No matching items in this community.").waitFor();
   },
@@ -819,3 +826,43 @@ Then(
       .waitFor();
   },
 );
+
+Then("the neighbour can save, reopen and remove a listing", async function () {
+  const page = this.buyer;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const save = page.getByRole("button", {
+    name: "Save Demo reading lamp",
+    exact: true,
+  });
+  await save.click();
+  await page
+    .getByRole("button", { name: "Save Demo reading lamp", pressed: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Saved items", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "Saved items", exact: true })
+    .waitFor();
+  await page.goto("/saved");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const listing = page
+    .locator(".shopTile")
+    .filter({ hasText: "Demo reading lamp" });
+  await listing.waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({ path: "reports/portal/saved-items-mobile.png" });
+  await listing.click();
+  await page
+    .getByRole("heading", { name: "Demo reading lamp", exact: true })
+    .waitFor();
+  await save.click();
+  await page.getByText("No saved items yet.", { exact: false }).waitFor();
+  const denied = await this.page.request.get("/api/v1/favorites");
+  assert.equal(denied.status(), 403);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/marketplace");
+  await listing.click();
+});

@@ -426,7 +426,10 @@ try {
   await capture(buyer, "resident-home", "Resident home", "/marketplace/home");
   await navigate(buyer, "/marketplace");
   await heading(buyer, "Marketplace");
-  await button(buyer, /Reading lamp/).waitFor();
+  await buyer
+    .locator(".shopTile")
+    .filter({ hasText: "Reading lamp" })
+    .waitFor();
   await capture(buyer, "marketplace", "Marketplace results", "/marketplace");
   await button(buyer, "Filters").click();
   await capture(
@@ -436,7 +439,7 @@ try {
     "Marketplace → Filters",
   );
   await navigate(buyer, "/marketplace");
-  await button(buyer, /Reading lamp/).click();
+  await buyer.locator(".shopTile").filter({ hasText: "Reading lamp" }).click();
   await heading(buyer, "Reading lamp");
   await capture(
     buyer,
@@ -444,6 +447,40 @@ try {
     "Listing details and gallery",
     "Marketplace → listing",
   );
+  await button(buyer, "Save Reading lamp").click();
+  await buyer
+    .getByRole("button", { name: "Save Reading lamp", pressed: true })
+    .waitFor();
+  await buy("set-saved-item", {
+    listingId: items.get("Oak side chair"),
+    saved: true,
+  });
+  await navigate(buyer, "/saved");
+  await heading(buyer, "Saved items");
+  await buyer
+    .locator(".shopTile")
+    .filter({ hasText: "Reading lamp" })
+    .waitFor();
+  await capture(
+    buyer,
+    "saved-items",
+    "Saved items",
+    "/saved or resident menu → Saved items",
+  );
+  await db.query("UPDATE listings SET status='WITHDRAWN' WHERE id=$1", [
+    items.get("Reading lamp"),
+  ]);
+  await buyer.reload({ waitUntil: "domcontentloaded" });
+  await buyer.getByText("Listing unavailable", { exact: true }).waitFor();
+  await capture(
+    buyer,
+    "saved-unavailable",
+    "Unavailable saved item",
+    "Saved items → Unavailable listing",
+  );
+  await db.query("UPDATE listings SET status='PUBLISHED' WHERE id=$1", [
+    items.get("Reading lamp"),
+  ]);
   await navigate(buyer, "/marketplace");
   for (const [name, id, label] of [
     ["Offers & services", "resident-services", "Resident offers and services"],

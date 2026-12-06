@@ -48,3 +48,7 @@ These paths correspond to starter source; request details and production securit
 POST /workspace accepts scoped commands with the existing session, origin, CSRF and idempotency checks. report-missed-appointment requires conversationId, appointmentId and agree=true. open-handover-dispute requires conversationId, reservationId, reason (ITEM, CASH or OTHER) and a description of 1–1,000 trimmed characters. CASH requires a paid reservation. review-handover-dispute requires id (the reservation reference), version, decision (ESCALATE or RELEASE) and a reason. All three require communityId. Listing locks serialize successful changes with confirmation, cancellation, editing and competing reservations.
 
 GET /workspace?mode=deals returns the scoped staff queue. The optional case parameter selects one authorized case and its description, staff decision and bounded chat transcript as it stood at the time of the report. The resident conversations projection includes missed, disputed and released outcomes without exposing staff review details.
+
+## Saved items
+
+GET /favorites?page=1 returns up to 24 active bookmarks from the approved resident's session community and a hasNext flag. Each row has listing_id, saved_at and item. item is null when the listing is no longer eligible in that community. POST /workspace with operation=set-saved-item requires communityId, listingId and a boolean saved, plus the standard session, CSRF, origin and idempotency checks. Removal can address an unavailable bookmark without reading its listing details.

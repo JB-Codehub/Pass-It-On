@@ -186,6 +186,83 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         (e) => e.status === 403,
       );
       assert.ok((await ops.media(seller.cookie, media[0].id)).bytes.length > 0);
+      // AC-UX-12: bookmarks are personal, scoped and safe after withdrawal.
+      const peer = await resident(area.id, "+12025550105");
+      const bookmark = {
+        operation: "set-saved-item",
+        communityId: area.id,
+        listingId: first.id,
+        saved: true,
+      };
+      const keyForBookmark = randomUUID();
+      const bookmarkResult = await ops.execute(
+        peer.cookie,
+        peer.csrf,
+        keyForBookmark,
+        bookmark,
+      );
+      assert.deepEqual(
+        await ops.execute(peer.cookie, peer.csrf, keyForBookmark, bookmark),
+        bookmarkResult,
+      );
+      await ops.execute(peer.cookie, peer.csrf, randomUUID(), bookmark);
+      assert.deepEqual(
+        (await ops.favorites(peer.cookie, {})).items.map(
+          (row) => row.item.title,
+        ),
+        ["Lamp"],
+      );
+      assert.equal(
+        (await ops.catalog(peer.cookie, { community: area.id })).items.find(
+          (item) => item.id === first.id,
+        ).saved,
+        true,
+      );
+      assert.deepEqual((await ops.favorites(seller.cookie, {})).items, []);
+      assert.deepEqual((await ops.favorites(outsider.cookie, {})).items, []);
+      await assert.rejects(
+        ops.execute(outsider.cookie, outsider.csrf, randomUUID(), bookmark),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(ops.favorites("", {}), (e) => e.status === 401);
+      await db.query(
+        "UPDATE community_memberships SET status='SUSPENDED' WHERE community_id=$1 AND user_id=$2",
+        [area.id, peer.user],
+      );
+      await assert.rejects(
+        ops.favorites(peer.cookie, {}),
+        (e) => e.status === 403,
+      );
+      await db.query(
+        "UPDATE community_memberships SET status='APPROVED' WHERE community_id=$1 AND user_id=$2",
+        [area.id, peer.user],
+      );
+      await db.query("UPDATE listings SET status='WITHDRAWN' WHERE id=$1", [
+        first.id,
+      ]);
+      const [unavailable] = (await ops.favorites(peer.cookie, {})).items;
+      assert.deepEqual(Object.keys(unavailable).sort(), [
+        "item",
+        "listing_id",
+        "saved_at",
+      ]);
+      assert.equal(unavailable.item, null);
+      await assert.rejects(
+        ops.execute(peer.cookie, peer.csrf, randomUUID(), bookmark),
+        (e) => e.status === 404,
+      );
+      await assert.rejects(
+        ops.media(peer.cookie, media[0].id),
+        (e) => e.status === 403,
+      );
+      await ops.execute(peer.cookie, peer.csrf, randomUUID(), {
+        ...bookmark,
+        saved: false,
+      });
+      assert.deepEqual((await ops.favorites(peer.cookie, {})).items, []);
+      await db.query("UPDATE listings SET status='PUBLISHED' WHERE id=$1", [
+        first.id,
+      ]);
       await assert.rejects(
         ops.media(outsider.cookie, media[0].id),
         (e) => e.status === 403,

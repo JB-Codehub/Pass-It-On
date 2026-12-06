@@ -20,7 +20,17 @@ export const browse = z
     page: z.coerce.number().int().min(1).max(100000).default(1),
   })
   .refine((v) => !v.min || !v.max || Number(v.min) <= Number(v.max));
-export async function catalog(db: PoolClient, v: z.infer<typeof browse>) {
+export const productColumns = `l.id,l.title,l.condition,l.description,l.price_amount::text AS price_amount,l.price_type,l.status,l.version,
+ l.available_from,l.available_until,l.collect_by,
+ EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,
+ c.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position)
+ FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media`;
+
+export async function catalog(
+  db: PoolClient,
+  v: z.infer<typeof browse>,
+  resident: string | null,
+) {
   const sort = {
     new: "l.created_at DESC",
     low: "l.price_amount ASC",
@@ -40,8 +50,10 @@ export async function catalog(db: PoolClient, v: z.infer<typeof browse>) {
     rows: [count],
   } = await db.query("SELECT count(*)::int AS total " + from, args);
   const rows = await db.query(
-    `SELECT l.id,l.title,l.condition,l.description,l.price_amount,l.price_type,l.status,l.version,l.available_from,l.available_until,l.collect_by,EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,c.name AS category,(SELECT json_agg(json_build_object('id',f.id,'type',f.content_type) ORDER BY f.position) FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media ${from} ORDER BY ${sort},l.id LIMIT 24 OFFSET $8`,
-    [...args, (v.page - 1) * 24],
+    `SELECT ${productColumns},EXISTS(SELECT FROM saved_listings s WHERE s.listing_id=l.id
+      AND s.user_id=$9 AND s.community_id=l.community_id AND s.removed_at IS NULL) AS saved
+      ${from} ORDER BY ${sort},l.id LIMIT 24 OFFSET $8`,
+    [...args, (v.page - 1) * 24, resident],
   );
   return { items: rows.rows, total: count.total };
 }

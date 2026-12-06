@@ -89,3 +89,11 @@ The [screen gallery](../14-screen-gallery/README.md) records the current local a
 Sign-in errors, temporary rate-limit warnings and key workspace failure states use labelled inline feedback. Sign-in preserves field values and keeps its submit button in place after a failure. Marketplace, chat, transactions and notification lists preserve their last loaded content if a refresh fails. The mobile invitation dialog keeps the QR code inside its frame, and invitation actions move below the details on narrow screens.
 
 Verified 108 linked JPEGs for 54 screens and states at 1440px and 390px. The gallery checks for horizontal overflow and confirms that the invitation QR fits the dialog. Lint, typecheck, build, 15 unit tests, 3 PostgreSQL integration tests and 15 Cucumber scenarios with 68 steps passed on the local verification runs.
+
+## Saved Items
+
+Migration 013 persists personal bookmarks. Approved residents can use the heart on marketplace cards and listing details and reopen their collection from /saved or the resident menu. An unavailable listing remains removable and its private content is hidden. The screen gallery includes both collection states at 390px and 1440px.
+
+Verification for AC-UX-12-01 through AC-UX-12-04 passed locally with lint, typecheck, build, 16 unit tests, 3 isolated PostgreSQL integration tests and 15 Cucumber scenarios with 69 steps. The last browser check covered saving, reloading the collection, opening the listing and removing the bookmark. Database checks covered repeat requests, cross-community scope, revoked memberships and withdrawn listing data.
+
+P0 progress estimate is 12 of 22 workstreams, about 55%. Each workstream counts once when its core demo flow works. Saved Items adds one workstream to the previous 11 of 22 baseline. The hosted demo is on the earlier release and production readiness has separate gates.

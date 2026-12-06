@@ -57,3 +57,7 @@ The root route presents Pass It On before sign-in. Static editorial artwork and 
 A confirmed pickup can be reported missed by either participant once its slot has ended. A report may release only the pickup's linked reservation and only if no claim, open dispute, or later confirmed pickup protects the hold. Older appointments with no reservation link can record the outcome without changing inventory.
 
 An active reservation with an open or escalated dispute remains protected. A scoped community administrator can release or escalate an open case. A platform administrator can release an escalated case. A staff member who is a participant in the exchange cannot review the case. A release cancels the reservation, records the reason and sends both participants an update without creating a completed transaction.
+
+## Saved items
+
+Bookmarks belong to one resident and community and follow the listing across published revisions. Saving is idempotent. Removing archives the bookmark so a repeat save can reactivate it. Ineligible listings keep a removable placeholder with no private listing details or media. An approved membership is required for every read and change.

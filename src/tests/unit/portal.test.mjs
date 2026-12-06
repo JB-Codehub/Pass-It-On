@@ -233,3 +233,16 @@ test("AC-FRM-029 requires explicit acknowledgement to record a missed pickup", (
     false,
   );
 });
+test("AC-UX-12 accepts a scoped desired bookmark state and rejects caller identity", () => {
+  const bookmark = {
+    operation: "set-saved-item",
+    communityId: scope,
+    listingId: randomUUID(),
+    saved: true,
+  };
+  assert.ok(commands.safeParse(bookmark).success);
+  assert.ok(commands.safeParse({ ...bookmark, saved: false }).success);
+  assert.ok(!commands.safeParse({ ...bookmark, saved: "toggle" }).success);
+  assert.ok(!commands.safeParse({ ...bookmark, userId: randomUUID() }).success);
+  assert.ok(!commands.safeParse({ ...bookmark, listingId: "bad" }).success);
+});

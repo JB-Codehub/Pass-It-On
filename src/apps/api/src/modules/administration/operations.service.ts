@@ -11,6 +11,7 @@ import {
 } from "./invitation-share";
 import { isCoordination } from "../listings/coordination.schema";
 import { activeHold } from "../listings/handover";
+import { savedItems, setSavedItem } from "../listings/saved-items";
 import { disputeQueue, reviewDispute } from "../listings/deal-exceptions";
 import { browse, catalog } from "../listings/catalog";
 import { passwordStaffEnabled } from "../identity/staff-passkeys";
@@ -245,7 +246,24 @@ export class OperationsService {
         !a.grants.includes(parsed.data.community)
       )
         throw deny();
-      return catalog(db, parsed.data);
+      return catalog(
+        db,
+        parsed.data,
+        a.resident === parsed.data.community ? a.id : null,
+      );
+    });
+  }
+  async favorites(cookie: string, query: unknown) {
+    const parsed = z
+      .object({ page: z.coerce.number().int().min(1).max(100000).default(1) })
+      .strict()
+      .safeParse(query);
+    if (!parsed.success)
+      throw new BadRequestException("Invalid saved items page.");
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      if (!actor.resident) throw deny();
+      return savedItems(db, actor.id, actor.resident, parsed.data.page);
     });
   }
   async media(cookie: string, id: string) {
@@ -281,6 +299,7 @@ export class OperationsService {
       } else if (cmd.operation !== "avatar") {
         const resident =
           isCoordination(cmd) ||
+          cmd.operation === "set-saved-item" ||
           cmd.operation === "read-notification" ||
           cmd.operation === "notification-settings" ||
           cmd.operation === "suggest" ||
@@ -380,6 +399,8 @@ export class OperationsService {
       return id;
     }
     switch (cmd.operation) {
+      case "set-saved-item":
+        return setSavedItem(db, a.id, cmd);
       case "review-handover-dispute":
         return reviewDispute(db, a, cmd);
       case "community": {
