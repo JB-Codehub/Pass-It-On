@@ -1,10 +1,11 @@
 import { Given, When, Then, After } from "@cucumber/cucumber";
 import assert from "node:assert/strict";
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import ffmpeg from "@ffmpeg-installer/ffmpeg";
 import { readFile, mkdir } from "node:fs/promises";
 import { createResidentInvitation } from "./admin-login.mjs";
+import pg from "pg";
 const photo = "src/tests/fixtures/uploads/listing/item-photo.webp";
 const other = "src/tests/fixtures/uploads/listing/item-photo.jpg";
 async function resident(world, name, href) {
@@ -623,6 +624,198 @@ Then(
       .locator(".demoRow")
       .filter({ hasText: "Demo reading lamp" })
       .getByText("Completed", { exact: true })
+      .waitFor();
+  },
+);
+
+async function exceptionWorkspace(page, mode, scope) {
+  const query = new URLSearchParams({ mode });
+  if (scope) query.set("community", scope);
+  const response = await page.request.get("/api/v1/workspace?" + query);
+  assert.equal(response.status(), 200);
+  return response.json();
+}
+
+function exceptionCommands(page, workspace) {
+  return async (operation, fields) => {
+    const response = await page.request.post("/api/v1/workspace", {
+      headers: {
+        Origin: process.env.PIO_WEB_URL,
+        "X-CSRF-Token": workspace.csrf,
+        "Idempotency-Key": randomUUID(),
+      },
+      data: { communityId: workspace.scope, operation, ...fields },
+    });
+    assert.ok(response.ok(), operation + " returned " + response.status());
+    return response.json();
+  };
+}
+
+Given("the residents have confirmed pickups for two items", async function () {
+  const seller = await exceptionWorkspace(this.seller, "resident");
+  const buyer = await exceptionWorkspace(this.buyer, "resident");
+  const staff = await exceptionWorkspace(this.page, "admin", seller.scope);
+  const sell = exceptionCommands(this.seller, seller);
+  const buy = exceptionCommands(this.buyer, buyer);
+  const moderate = exceptionCommands(this.page, staff);
+  const category = await sell("suggest", { name: "Synthetic household" });
+  const lens = await readFile(photo, "base64");
+  const database = new pg.Client({
+    connectionString: process.env.PIO_BDD_DATABASE_URL,
+  });
+  await database.connect();
+  try {
+    for (const [index, title] of [
+      "Pickup fixture chair",
+      "Dispute fixture chair",
+    ].entries()) {
+      const listing = await sell("submit", {
+        title,
+        description: "Synthetic pickup test fixture.",
+        categoryId: category.id,
+        condition: "Good",
+        priceType: "FREE",
+        amount: "0",
+        photo: lens,
+      });
+      await moderate("publish", { id: listing.id, version: 1 });
+      const { id: conversationId } = await buy("start-chat", {
+        listingId: listing.id,
+      });
+      await buy("send-message", {
+        conversationId,
+        body: "Synthetic collection arrangements.",
+      });
+      await buy("request-reservation", {
+        conversationId,
+        amount: "0",
+        agree: true,
+      });
+      const reservation = await database.query(
+        "SELECT id FROM listing_reservations WHERE conversation_id=$1 AND status='REQUESTED'",
+        [conversationId],
+      );
+      await sell("respond-reservation", {
+        conversationId,
+        id: reservation.rows[0].id,
+        decision: "ACCEPT",
+      });
+      const clock = (minutes) =>
+        new Date(Date.now() + minutes * 60000).toISOString();
+      await buy("propose-appointment", {
+        conversationId,
+        kind: "PICKUP",
+        startsAt: clock(15),
+        endsAt: clock(45),
+      });
+      const appointment = await database.query(
+        "SELECT id FROM listing_appointments WHERE conversation_id=$1",
+        [conversationId],
+      );
+      await sell("respond-appointment", {
+        conversationId,
+        id: appointment.rows[0].id,
+        decision: "ACCEPT",
+      });
+      if (index === 0) {
+        await database.query(
+          "UPDATE listing_appointments SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE id=$1",
+          [appointment.rows[0].id],
+        );
+      }
+    }
+  } finally {
+    await database.end();
+  }
+});
+
+When("the seller reports the first pickup missed", async function () {
+  const page = this.seller;
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: /Pickup fixture chair/ }).click();
+  await page.getByRole("button", { name: "Appointment", exact: true }).click();
+  await page.getByText("Report missed pickup", { exact: true }).click();
+  await page.getByLabel("The pickup did not take place.").check();
+  await page.getByRole("button", { name: "Record missed pickup" }).click();
+  await page.getByText("Missed pickup", { exact: true }).waitFor();
+});
+
+Then("the buyer sees a missed pickup in Transactions", async function () {
+  const page = this.buyer;
+  await page.getByRole("button", { name: "Transactions", exact: true }).click();
+  const row = page
+    .locator(".demoRow")
+    .filter({ hasText: "Pickup fixture chair" });
+  await row.getByText("Missed pickup", { exact: true }).waitFor();
+});
+
+When(
+  "the buyer reports a handover problem for the second item",
+  async function () {
+    const page = this.buyer;
+    const row = page
+      .locator(".demoRow")
+      .filter({ hasText: "Dispute fixture chair" });
+    await row.getByRole("button", { name: "View handover" }).click();
+    await page.getByText("Report a handover problem", { exact: true }).click();
+    await page
+      .getByLabel("What happened?")
+      .fill("Synthetic handover disagreement.");
+    await page.getByRole("button", { name: "Submit dispute" }).click();
+    await page.getByText("Disputed", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Cancel reservation" }).count(),
+      0,
+    );
+    const restricted = await page.request.get("/api/v1/workspace?mode=deals");
+    assert.equal(restricted.status(), 403);
+  },
+);
+
+Then(
+  "staff can review the case and release the reservation without a sale",
+  async function () {
+    const staff = this.page;
+    await staff.getByRole("button", { name: "Deal oversight" }).click();
+    await staff
+      .getByRole("link", { name: /Review case for Dispute fixture chair/ })
+      .click();
+    await staff
+      .getByText("Synthetic handover disagreement.", { exact: true })
+      .waitFor();
+    await staff
+      .getByText("Messages available when the case was opened", { exact: true })
+      .click();
+    await staff
+      .getByText("Synthetic collection arrangements.", { exact: true })
+      .waitFor();
+    await staff.setViewportSize({ width: 390, height: 844 });
+    await mkdir("reports/portal", { recursive: true });
+    for (const width of [390, 1440]) {
+      await staff.setViewportSize({ width, height: 900 });
+      assert.ok(
+        await staff.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await staff.screenshot({
+        path: "reports/portal/deal-review-" + width + ".png",
+      });
+    }
+    await staff.getByLabel("Action", { exact: true }).selectOption("RELEASE");
+    await staff
+      .getByLabel("Decision reason")
+      .fill("Synthetic resolution after review.");
+    await staff.getByLabel("I confirm this decision.").check();
+    await staff.getByRole("button", { name: "Save decision" }).click();
+    await staff.getByText("Released", { exact: true }).waitFor();
+    await this.buyer
+      .getByText("Released after review", { exact: true })
+      .waitFor();
+    await this.buyer
+      .getByText(
+        "An administrator released this reservation. The exchange remains unconfirmed.",
+      )
       .waitFor();
   },
 );

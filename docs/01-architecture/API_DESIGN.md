@@ -42,3 +42,9 @@ These paths correspond to starter source; request details and production securit
 
 ## Planned endpoints
 `GET/POST /conversations`, `POST /conversations/{id}/messages`, `POST /offers`, `POST /offers/{id}/respond`, `GET/POST /appointments`, `POST /appointments/{id}/respond|reschedule|cancel`, `POST /deals`, `POST /deals/{id}/accept|confirm|cancel|dispute`, `GET /deals`, `POST /services/{id}/enquiries`, `GET/PATCH /enquiries`, `GET/POST /support`, `GET /notifications`, `PATCH /notifications/{id}/read`, `GET/PATCH /profile`, `GET/POST /favorites`, `GET /reports`, `GET /audit`, `GET/POST /guidelines`, `GET/POST /providers`, `GET/POST /broker-intake`, P1 service requests/quotes and updates. Before implementation define DTO schema, allowed states, actor, scope, expected version, idempotency, transaction, events, output projection and negative tests for each.
+
+## Pickup exceptions and dispute oversight
+
+POST /workspace accepts scoped commands with the existing session, origin, CSRF and idempotency checks. report-missed-appointment requires conversationId, appointmentId and agree=true. open-handover-dispute requires conversationId, reservationId, reason (ITEM, CASH or OTHER) and a description of 1–1,000 trimmed characters. CASH requires a paid reservation. review-handover-dispute requires id (the reservation reference), version, decision (ESCALATE or RELEASE) and a reason. All three require communityId. Listing locks serialize successful changes with confirmation, cancellation, editing and competing reservations.
+
+GET /workspace?mode=deals returns the scoped staff queue. The optional case parameter selects one authorized case and its description, staff decision and bounded chat transcript as it stood at the time of the report. The resident conversations projection includes missed, disputed and released outcomes without exposing staff review details.

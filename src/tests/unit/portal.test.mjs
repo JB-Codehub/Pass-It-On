@@ -182,3 +182,54 @@ test("AC-FRM-032 requires explicit item and declaration confirmations", () => {
     false,
   );
 });
+
+test("AC-FRM-033 validates residents’ dispute details and requires a versioned staff decision", () => {
+  const dispute = {
+    operation: "open-handover-dispute",
+    communityId: scope,
+    conversationId: randomUUID(),
+    reservationId: randomUUID(),
+    reason: "OTHER",
+    description: "A collection problem.",
+  };
+  assert.equal(commands.safeParse(dispute).success, true);
+  assert.equal(
+    commands.safeParse({ ...dispute, description: "  " }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...dispute, reason: "REFUND" }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...dispute, actorId: randomUUID() }).success,
+    false,
+  );
+  const decision = {
+    operation: "review-handover-dispute",
+    communityId: scope,
+    id: randomUUID(),
+    version: 1,
+    decision: "RELEASE",
+    reason: "Reviewed the case.",
+  };
+  assert.equal(commands.safeParse(decision).success, true);
+  assert.equal(commands.safeParse({ ...decision, version: 0 }).success, false);
+  assert.equal(commands.safeParse({ ...decision, reason: " " }).success, false);
+});
+
+test("AC-FRM-029 requires explicit acknowledgement to record a missed pickup", () => {
+  const report = {
+    operation: "report-missed-appointment",
+    communityId: scope,
+    conversationId: randomUUID(),
+    appointmentId: randomUUID(),
+    agree: true,
+  };
+  assert.equal(commands.safeParse(report).success, true);
+  assert.equal(commands.safeParse({ ...report, agree: false }).success, false);
+  assert.equal(
+    commands.safeParse({ ...report, appointmentId: "not-an-id" }).success,
+    false,
+  );
+});

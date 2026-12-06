@@ -646,6 +646,234 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         ).status,
         "COMPLETED",
       );
+      // FRM-029, FRM-033 and AC-TXN-002: pickup exceptions share the listing lock.
+      const exception = await execute(seller, {
+        ...command,
+        title: "Collection exception",
+      });
+      const exceptionThread = (
+        await execute(buyer, {
+          operation: "start-chat",
+          listingId: exception.id,
+        })
+      ).id;
+      const coordinateException = (actor, operation, fields) =>
+        execute(actor, {
+          operation,
+          conversationId: exceptionThread,
+          ...fields,
+        });
+      async function bookPickup() {
+        await coordinateException(buyer, "request-reservation", {
+          amount: "0",
+          agree: true,
+        });
+        const reservation = (
+          await ops.conversations(buyer.cookie)
+        ).reservations.find(
+          (row) =>
+            row.conversation_id === exceptionThread &&
+            row.status === "REQUESTED",
+        );
+        await coordinateException(seller, "respond-reservation", {
+          id: reservation.id,
+          decision: "ACCEPT",
+        });
+        await coordinateException(buyer, "propose-appointment", {
+          kind: "PICKUP",
+          startsAt: minutes(20),
+          endsAt: minutes(30),
+        });
+        const appointment = (
+          await ops.conversations(buyer.cookie)
+        ).appointments.find(
+          (row) =>
+            row.conversation_id === exceptionThread &&
+            row.status === "PROPOSED",
+        );
+        await coordinateException(seller, "respond-appointment", {
+          id: appointment.id,
+          decision: "ACCEPT",
+        });
+        return { reservationId: reservation.id, appointmentId: appointment.id };
+      }
+      const firstPickup = await bookPickup();
+      const miss = (actor, appointmentId) =>
+        coordinateException(actor, "report-missed-appointment", {
+          appointmentId,
+          agree: true,
+        });
+      await assert.rejects(
+        miss(seller, firstPickup.appointmentId),
+        (e) => e.status === 409,
+      );
+      await assert.rejects(
+        miss(otherBuyer, firstPickup.appointmentId),
+        (e) => e.status === 403,
+      );
+      async function endPickup(id) {
+        await db.query(
+          "UPDATE listing_appointments SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE id=$1",
+          [id],
+        );
+      }
+      await endPickup(firstPickup.appointmentId);
+      await miss(seller, firstPickup.appointmentId);
+      await assert.rejects(
+        miss(buyer, firstPickup.appointmentId),
+        (e) => e.status === 409,
+      );
+      assert.equal(
+        (await ops.conversations(buyer.cookie)).reservations.find(
+          (r) => r.id === firstPickup.reservationId,
+        ).status,
+        "NO_SHOW",
+      );
+      const secondPickup = await bookPickup();
+      await endPickup(secondPickup.appointmentId);
+      await coordinateException(buyer, "send-message", {
+        body: "Snapshot evidence",
+      });
+      const dispute = {
+        operation: "open-handover-dispute",
+        communityId: area.id,
+        conversationId: exceptionThread,
+        reservationId: secondPickup.reservationId,
+        reason: "ITEM",
+        description: "The item was not collected.",
+      };
+      await assert.rejects(
+        execute(buyer, { ...dispute, reason: "CASH" }),
+        (e) => e.status === 409,
+      );
+      const disputeKey = randomUUID();
+      const opened = await ops.execute(
+        buyer.cookie,
+        buyer.csrf,
+        disputeKey,
+        dispute,
+      );
+      assert.deepEqual(
+        await ops.execute(buyer.cookie, buyer.csrf, disputeKey, dispute),
+        opened,
+      );
+      await coordinateException(seller, "send-message", {
+        body: "Message after opening",
+      });
+      await db.query(
+        "UPDATE listing_reservations SET expires_at=now()-interval '1 hour' WHERE id=$1",
+        [secondPickup.reservationId],
+      );
+      assert.equal(
+        (await ops.conversations(seller.cookie)).reservations.find(
+          (r) => r.id === secondPickup.reservationId,
+        ).status,
+        "DISPUTED",
+      );
+      await assert.rejects(
+        miss(seller, secondPickup.appointmentId),
+        (e) => e.status === 409,
+      );
+      await assert.rejects(
+        coordinateException(seller, "respond-reservation", {
+          id: secondPickup.reservationId,
+          decision: "CANCEL",
+        }),
+        (e) => e.status === 409,
+      );
+      await assert.rejects(
+        coordinateException(buyer, "confirm-handover", {
+          reservationId: secondPickup.reservationId,
+          agree: true,
+          itemConfirmed: true,
+        }),
+        (e) => e.status === 409,
+      );
+      const rival = await execute(otherBuyer, {
+        operation: "start-chat",
+        listingId: exception.id,
+      });
+      await assert.rejects(
+        execute(otherBuyer, {
+          operation: "request-reservation",
+          conversationId: rival.id,
+          amount: "0",
+          agree: true,
+        }),
+        (e) => e.status === 409,
+      );
+      await db.query(
+        "INSERT INTO user_role_assignments(user_id,role_code,community_id) VALUES($1,'COMMUNITY_ADMIN',$2),($3,'COMMUNITY_ADMIN',$4)",
+        [outsider.user, other.id, otherBuyer.user, area.id],
+      );
+      await assert.rejects(
+        ops.disputes(buyer.cookie, opened.id),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        ops.disputes(outsider.cookie, opened.id),
+        (e) => e.status === 403,
+      );
+      const [caseDetails] = (await ops.disputes(otherBuyer.cookie, opened.id))
+        .cases;
+      assert.deepEqual(
+        caseDetails.evidence.map((message) => message.body),
+        ["Snapshot evidence"],
+      );
+      const review = {
+        operation: "review-handover-dispute",
+        communityId: area.id,
+        id: opened.id,
+        version: 1,
+        decision: "RELEASE",
+        reason: "Synthetic review outcome.",
+      };
+      await assert.rejects(
+        ops.execute(outsider.cookie, outsider.csrf, randomUUID(), review),
+        (e) => e.status === 403,
+      );
+      await execute(otherBuyer, { ...review, decision: "ESCALATE" });
+      await assert.rejects(
+        execute(otherBuyer, { ...review, version: 2 }),
+        (e) => e.status === 409,
+      );
+      await assert.rejects(
+        ops.execute(platformCookie, platformCsrf, randomUUID(), review),
+        (e) => e.status === 409,
+      );
+      await ops.execute(platformCookie, platformCsrf, randomUUID(), {
+        ...review,
+        version: 2,
+      });
+      assert.equal(
+        (await ops.disputes(platformCookie, opened.id)).cases[0].status,
+        "RELEASED",
+      );
+      assert.equal(
+        (
+          await db.query(
+            "SELECT FROM listing_transactions WHERE listing_id=$1",
+            [exception.id],
+          )
+        ).rowCount,
+        0,
+      );
+      assert.equal(
+        (
+          await db.query(
+            "SELECT FROM audit_logs WHERE resource_id=$1 AND action='review-handover-dispute'",
+            [opened.id],
+          )
+        ).rowCount,
+        2,
+      );
+      await execute(otherBuyer, {
+        operation: "request-reservation",
+        conversationId: rival.id,
+        amount: "0",
+        agree: true,
+      });
+
       const draftCommunity = await ops.execute(
         platformCookie,
         platformCsrf,

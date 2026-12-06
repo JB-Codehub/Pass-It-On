@@ -11,6 +11,7 @@ import {
 } from "./invitation-share";
 import { isCoordination } from "../listings/coordination.schema";
 import { activeHold } from "../listings/handover";
+import { disputeQueue, reviewDispute } from "../listings/deal-exceptions";
 import { browse, catalog } from "../listings/catalog";
 import { passwordStaffEnabled } from "../identity/staff-passkeys";
 import {
@@ -128,6 +129,22 @@ export class OperationsService {
       const actor = await this.actor(db, cookie);
       if (!actor.resident) throw deny();
       return inbox(db, actor.resident, actor.id);
+    });
+  }
+  async disputes(cookie: string, id?: string) {
+    if (id !== undefined && !z.uuid().safeParse(id).success)
+      throw new BadRequestException("Invalid case reference.");
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      if (!actor.platform && !actor.grants.length) throw deny();
+      const cases = await disputeQueue(db, actor, id);
+      if (id && !cases.length) throw deny();
+      return {
+        cases,
+        csrf: actor.csrf,
+        platform: actor.platform,
+        grants: actor.grants,
+      };
     });
   }
   async view(cookie: string, mode: string, requested?: string) {
@@ -278,7 +295,12 @@ export class OperationsService {
           !a.platform
         )
           throw deny();
-        if (resident ? a.resident !== scope : !a.grants.includes(scope))
+        if (
+          resident
+            ? a.resident !== scope
+            : !a.grants.includes(scope) &&
+              !(cmd.operation === "review-handover-dispute" && a.platform)
+        )
           throw deny();
         const active = await db.query(
           "SELECT id FROM communities WHERE id=$1 AND (status='ACTIVE' OR ($2::boolean AND status='DRAFT')) " +
@@ -352,9 +374,14 @@ export class OperationsService {
               : "reservations";
         await notifyConversation(db, id, a.id, kind);
       }
+      if (cmd.operation === "open-handover-dispute") return cmd.reservationId;
+      if (cmd.operation === "report-missed-appointment")
+        return cmd.appointmentId;
       return id;
     }
     switch (cmd.operation) {
+      case "review-handover-dispute":
+        return reviewDispute(db, a, cmd);
       case "community": {
         const {
           rows: [c],

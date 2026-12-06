@@ -45,6 +45,13 @@ const postFields = {
 };
 export const commands = z
   .discriminatedUnion("operation", [
+    versioned
+      .extend({
+        operation: z.literal("review-handover-dispute"),
+        decision: z.enum(["ESCALATE", "RELEASE"]),
+        reason: text(1000),
+      })
+      .strict(),
     ...coordination,
     versioned.extend({ operation: z.literal("activate-community") }).strict(),
     scope

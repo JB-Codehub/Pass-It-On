@@ -51,3 +51,9 @@ New communities start as drafts. Platform administrators save the existing field
 ## Public welcome page
 
 The root route presents Pass It On before sign-in. Static editorial artwork and product descriptions are public. Joining continues through an invitation link or QR code distributed by the community administrator, and listings remain restricted to approved residents as required by D01. Pointer-driven perspective and scroll motion respect the visitor’s reduced-motion setting.
+
+## Missed pickups and handover disputes
+
+A confirmed pickup can be reported missed by either participant once its slot has ended. A report may release only the pickup's linked reservation and only if no claim, open dispute, or later confirmed pickup protects the hold. Older appointments with no reservation link can record the outcome without changing inventory.
+
+An active reservation with an open or escalated dispute remains protected. A scoped community administrator can release or escalate an open case. A platform administrator can release an escalated case. A staff member who is a participant in the exchange cannot review the case. A release cancels the reservation, records the reason and sends both participants an update without creating a completed transaction.

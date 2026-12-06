@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import type { PoolClient } from "pg";
-import { confirmHandover, hasHandover } from "./handover";
+import { confirmHandover, hasDispute, protectedHold } from "./handover";
+import { openDispute, reportMissedPickup } from "./deal-exceptions";
 import type { Coordination } from "./coordination.schema";
 
 const unavailable = () =>
@@ -42,6 +43,10 @@ export async function coordinate(
   const conversation = cmd.conversationId;
   if (cmd.operation === "confirm-handover")
     return confirmHandover(db, user, thread, cmd);
+  if (cmd.operation === "open-handover-dispute")
+    return openDispute(db, user, thread.version, cmd);
+  if (cmd.operation === "report-missed-appointment")
+    return reportMissedPickup(db, user, cmd);
   if (cmd.operation === "send-message") {
     await db.query(
       "INSERT INTO listing_messages(conversation_id,sender_id,body) VALUES($1,$2,$3)",
@@ -156,19 +161,19 @@ export async function coordinate(
     if (cmd.decision === "ACCEPT" && thread.status !== "PUBLISHED")
       throw unavailable();
     await db.query(
-      `UPDATE listing_reservations h SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp() AND NOT ${hasHandover}`,
+      `UPDATE listing_reservations h SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp() AND NOT ${protectedHold}`,
       [thread.listing_id],
     );
     const next = { ACCEPT: "ACTIVE", DECLINE: "DECLINED", CANCEL: "CANCELLED" }[
       cmd.decision
     ];
     const r = await db.query(
-      `UPDATE listing_reservations r SET status=$4,
-     expires_at=CASE WHEN $4='ACTIVE' THEN LEAST(clock_timestamp()+interval '24 hours',$5::timestamptz) ELSE r.expires_at END
-   WHERE r.id=$1 AND r.conversation_id=$2 AND (r.status='REQUESTED' OR ($4='CANCELLED' AND r.status='ACTIVE'
-     AND NOT EXISTS (SELECT FROM listing_handover_confirmations x WHERE x.reservation_id=r.id)))
-   AND ($4<>'ACTIVE' OR (r.listing_version=$3 AND ($5::timestamptz IS NULL OR $5>clock_timestamp())
-    AND NOT EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=r.listing_id AND h.status='ACTIVE'))) RETURNING id`,
+      `UPDATE listing_reservations h SET status=$4,
+     expires_at=CASE WHEN $4='ACTIVE' THEN LEAST(clock_timestamp()+interval '24 hours',$5::timestamptz) ELSE h.expires_at END
+   WHERE h.id=$1 AND h.conversation_id=$2 AND (h.status='REQUESTED' OR ($4='CANCELLED' AND h.status='ACTIVE'
+     AND NOT ${protectedHold}))
+   AND ($4<>'ACTIVE' OR (h.listing_version=$3 AND ($5::timestamptz IS NULL OR $5>clock_timestamp())
+    AND NOT EXISTS(SELECT FROM listing_reservations other WHERE other.listing_id=h.listing_id AND other.status='ACTIVE'))) RETURNING id`,
       [cmd.id, conversation, thread.version, next, thread.collect_by],
     );
     if (!r.rowCount) throw unavailable();
@@ -184,7 +189,9 @@ export async function coordinate(
     await lockParticipants(db, thread);
     await assertSlot(db, thread, null, cmd);
     await db.query(
-      `INSERT INTO listing_appointments(conversation_id,proposed_by,kind,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)`,
+      `INSERT INTO listing_appointments(conversation_id,proposed_by,kind,starts_at,ends_at,reservation_id)
+       VALUES($1,$2,$3,$4,$5,
+         (SELECT id FROM listing_reservations WHERE conversation_id=$1 AND status='ACTIVE' AND $3='PICKUP'))`,
       [conversation, user, cmd.kind, cmd.startsAt, cmd.endsAt],
     );
     return conversation;
@@ -198,7 +205,7 @@ export async function coordinate(
       : [asked, asked];
   if (proposed < min || proposed > max) throw unavailable();
   await db.query(
-    `UPDATE listing_reservations h SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp() AND NOT ${hasHandover}`,
+    `UPDATE listing_reservations h SET status='EXPIRED' WHERE listing_id=$1 AND status IN ('REQUESTED','ACTIVE') AND expires_at<=clock_timestamp() AND NOT ${protectedHold}`,
     [thread.listing_id],
   );
   const r = await db.query(
@@ -254,7 +261,10 @@ async function assertSlot(
     `SELECT 1 WHERE $1::timestamptz>clock_timestamp() AND $2::timestamptz>$1
   AND ($3::timestamptz IS NULL OR $1 >= $3) AND ($4::timestamptz IS NULL OR $2 <= $4)
   AND ($5::timestamptz IS NULL OR $2 <= $5)
-  AND ($6='INSPECTION' OR EXISTS(SELECT FROM listing_reservations h WHERE h.conversation_id=$7 AND h.status='ACTIVE' AND h.expires_at >= $2))
+  AND ($6='INSPECTION' OR EXISTS(SELECT FROM listing_reservations h WHERE h.conversation_id=$7 AND h.status='ACTIVE' AND h.expires_at >= $2
+    AND NOT ${hasDispute} AND NOT EXISTS (
+      SELECT FROM listing_appointments a WHERE (a.id=$9 OR a.id=$10) AND a.reservation_id IS NOT NULL AND a.reservation_id<>h.id
+    )))
   AND NOT EXISTS (SELECT FROM listing_appointments a JOIN listing_conversations t ON t.id=a.conversation_id
    WHERE a.status='CONFIRMED' AND ($9::uuid IS NULL OR a.id<>$9) AND a.starts_at<$2 AND a.ends_at>$1 AND (t.buyer_id=ANY($8::uuid[]) OR t.seller_id=ANY($8::uuid[])))`,
     [
@@ -267,6 +277,7 @@ async function assertSlot(
       thread.id,
       [thread.buyer_id, thread.seller_id],
       ignoredAppointment,
+      id,
     ],
   );
   if (!result.rowCount) throw unavailable();
@@ -296,18 +307,25 @@ export async function inbox(db: PoolClient, community: string, user: string) {
   ).rows;
   const appointments = (
     await db.query(
-      `SELECT id,conversation_id,kind,starts_at,ends_at,status,proposed_by=$2 AS mine,starts_at>now() AS upcoming
- FROM listing_appointments WHERE conversation_id=ANY($1::uuid[]) ORDER BY starts_at`,
+      `SELECT a.id,a.conversation_id,a.kind,a.starts_at,a.ends_at,a.status,a.proposed_by=$2 AS mine,a.starts_at>now() AS upcoming,
+     (a.kind='PICKUP' AND a.status='CONFIRMED' AND a.ends_at<=now()
+       AND NOT EXISTS (SELECT FROM listing_reservations h WHERE h.conversation_id=a.conversation_id
+         AND (h.id=a.reservation_id OR a.reservation_id IS NULL)
+         AND (h.status='COMPLETED' OR (h.status='ACTIVE' AND ${protectedHold})))) AS can_report_missed
+ FROM listing_appointments a WHERE a.conversation_id=ANY($1::uuid[]) ORDER BY a.starts_at`,
       [ids, user],
     )
   ).rows;
   const reservations = (
     await db.query(
-      `SELECT h.id,h.conversation_id,h.amount,h.expires_at,t.completed_at,
+      `SELECT h.id,h.conversation_id,h.amount,h.expires_at,t.completed_at,d.status AS dispute_status,
+ d.resolved_at,
  mine.confirmed_at AS confirmed_by_me,peer.confirmed_at AS confirmed_by_peer,
- CASE WHEN h.status IN ('ACTIVE','REQUESTED') AND h.expires_at<=clock_timestamp() AND mine.confirmed_at IS NULL AND peer.confirmed_at IS NULL
+ CASE WHEN d.status IN ('OPEN','ESCALATED') THEN 'DISPUTED'
+      WHEN h.status IN ('ACTIVE','REQUESTED') AND h.expires_at<=clock_timestamp() AND mine.confirmed_at IS NULL AND peer.confirmed_at IS NULL
       THEN 'EXPIRED' ELSE h.status END AS status
  FROM listing_reservations h LEFT JOIN listing_transactions t ON t.reservation_id=h.id
+ LEFT JOIN listing_deal_disputes d ON d.reservation_id=h.id
  LEFT JOIN listing_handover_confirmations mine ON mine.reservation_id=h.id AND mine.user_id=$2
  LEFT JOIN listing_handover_confirmations peer ON peer.reservation_id=h.id AND peer.user_id<>$2
  WHERE h.conversation_id=ANY($1::uuid[]) ORDER BY COALESCE(t.completed_at,h.expires_at) DESC`,

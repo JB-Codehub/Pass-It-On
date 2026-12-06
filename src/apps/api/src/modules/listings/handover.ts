@@ -4,8 +4,11 @@ import type { Coordination } from "./coordination.schema";
 
 export const hasHandover =
   "EXISTS (SELECT FROM listing_handover_confirmations WHERE reservation_id=h.id)";
+export const hasDispute =
+  "EXISTS (SELECT FROM listing_deal_disputes WHERE reservation_id=h.id AND status IN ('OPEN','ESCALATED'))";
+export const protectedHold = "(" + hasHandover + " OR " + hasDispute + ")";
 export const activeHold =
-  "(h.expires_at>clock_timestamp() OR " + hasHandover + ")";
+  "(h.expires_at>clock_timestamp() OR " + protectedHold + ")";
 export async function confirmHandover(
   db: PoolClient,
   user: string,
@@ -16,7 +19,7 @@ export async function confirmHandover(
     rows: [hold],
   } = await db.query(
     `SELECT h.id,h.amount FROM listing_reservations h
-   WHERE h.id=$1 AND h.conversation_id=$2 AND h.status='ACTIVE' AND h.listing_version=$3 AND ${activeHold}`,
+   WHERE h.id=$1 AND h.conversation_id=$2 AND h.status='ACTIVE' AND h.listing_version=$3 AND ${activeHold} AND NOT ${hasDispute}`,
     [cmd.reservationId, thread.id, thread.version],
   );
   if (!hold || thread.status !== "PUBLISHED")

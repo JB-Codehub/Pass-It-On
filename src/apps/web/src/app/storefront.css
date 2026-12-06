@@ -1303,3 +1303,53 @@ a.communityCard:hover {
   min-height: 20px;
   margin-top: 1px;
 }
+.handoverPanel summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 700;
+}
+.handoverPanel textarea {
+  width: 100%;
+  min-height: 6rem;
+  resize: vertical;
+}
+.dealOversight {
+  max-width: 980px;
+  overflow-wrap: anywhere;
+}
+.dealOversight > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dealQueue, .dealCase ul {
+  list-style: none;
+  padding: 0;
+}
+.dealQueue a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dealOversight .dealCase {
+  margin-block: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f7faf4;
+}
+.dealCase li {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.dealCase li p {
+  white-space: pre-wrap;
+}
+.dealSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

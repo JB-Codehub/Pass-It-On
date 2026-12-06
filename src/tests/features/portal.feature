@@ -30,3 +30,15 @@ Feature: Residents share approved items in their community
     Then the new community can issue a resident invitation
     When I save community settings and generate a scannable short invitation
     Then a new admin can activate their scoped account and sign in
+
+  @AC-FRM-029-01 @AC-FRM-033-01 @AC-UX-15-02 @AC-UX-16-02 @AC-UX-33-02 @AC-UX-33-03 @AC-TXN-002
+  Scenario: Report a missed pickup and release a separate disputed reservation
+    Given I sign in with the local development administrator account
+    When I create a community from the Community tab
+    Then the new community can issue a resident invitation
+    Given two registered and approved residents of this community
+    And the residents have confirmed pickups for two items
+    When the seller reports the first pickup missed
+    Then the buyer sees a missed pickup in Transactions
+    When the buyer reports a handover problem for the second item
+    Then staff can review the case and release the reservation without a sale

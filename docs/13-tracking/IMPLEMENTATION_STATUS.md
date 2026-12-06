@@ -73,3 +73,11 @@ Buyers and sellers confirm free or cash handovers independently. Paid confirmati
 UX-01 replaces the root sign-in redirect with an editorial introduction, original 3D-rendered artwork, pointer-driven tilt, responsive section navigation, invitation guidance and direct sign-in. The welcome browser scenarios map to AC-UX-01-01 through AC-UX-01-04 and cover guest access, invite guidance, the private marketplace gate, viewport widths and reduced motion.
 
 Local verification passed for lint, typecheck, build, 13 unit tests, 3 isolated PostgreSQL integration tests, and 13 Cucumber scenarios with 56 steps. Desktop and mobile visuals were reviewed at 1440px and 390px, and the browser suite checks six widths from 360px to 1920px.
+
+## Missed pickups and handover disputes
+
+Migration 012 links new pickups to their reservations and records missed outcomes, disputes, escalation and staff decisions. Participants can report a missed pickup after its slot ends or dispute an active reservation. Transactions displays the resulting status. Deal Oversight shows authorized case details and recent messages from before the report, with audited release and escalation. No file attachments are collected. Pickup records predating the migration can be marked missed without changing an unlinked reservation.
+
+Coverage maps to FRM-029, FRM-033, AC-UX-15-02, AC-UX-16-02, AC-UX-33-02/03 and AC-TXN-002. It includes early and duplicate reports, cross-community denial, protected expiry, scoped evidence, stale staff decisions, escalation, releasing without settlement and opening a new reservation after release.
+
+Local verification passed for lint, typecheck, build, 15 unit tests, 3 isolated PostgreSQL integration tests, and 14 Cucumber scenarios with 65 steps. The deal review passed at 390px and 1440px. Hosted release awaits owner approval.

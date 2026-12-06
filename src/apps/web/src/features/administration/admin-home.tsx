@@ -125,6 +125,10 @@ export default function AdminHome({
       send={command}
       tab={tab}
       go={(name) => {
+        if (name === "Deal oversight") {
+          router.push("/admin/deals");
+          return;
+        }
         setTab(name);
         setQuery("");
         if (name === "Community" && inspectCommunity)

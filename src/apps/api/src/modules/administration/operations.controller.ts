@@ -126,7 +126,9 @@ export class OperationsController {
     @Headers("cookie") cookie: string,
     @Query("mode") mode: string,
     @Query("community") community?: string,
+    @Query("case") caseId?: string,
   ) {
+    if (mode === "deals") return this.operations.disputes(cookie, caseId);
     return this.operations.view(cookie, mode, community);
   }
   @Post("workspace")

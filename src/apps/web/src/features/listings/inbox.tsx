@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import {
   QueryClient,
   QueryClientProvider,
@@ -37,6 +39,7 @@ type Appointment = {
   status: string;
   mine: boolean;
   upcoming: boolean;
+  can_report_missed?: boolean;
 };
 type AppointmentChange = {
   id: string;
@@ -56,7 +59,21 @@ type Reservation = {
   completed_at?: string | null;
   confirmed_by_me?: string | null;
   confirmed_by_peer?: string | null;
+  dispute_status?: string | null;
+  resolved_at?: string | null;
 };
+function reservationStatus(reservation: Reservation) {
+  if (reservation.dispute_status === "RELEASED") return "Released after review";
+  if (reservation.dispute_status === "ESCALATED") return "Escalated for review";
+  if (reservation.status === "DISPUTED") return "Disputed";
+  if (reservation.status === "NO_SHOW") return "Missed pickup";
+  if (reservation.status === "COMPLETED") return "Completed";
+  if (reservation.status === "ACTIVE")
+    return reservation.confirmed_by_me || reservation.confirmed_by_peer
+      ? "Awaiting confirmation"
+      : "Reserved";
+  return reservation.status;
+}
 type InboxData = {
   threads: Thread[];
   messages: Message[];
@@ -121,8 +138,10 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
   }
   if (initialMode === "Transactions" && mode === "Transactions") {
     const reservations =
-      result.data?.reservations.filter((r) =>
-        ["ACTIVE", "COMPLETED"].includes(r.status),
+      result.data?.reservations.filter(
+        (r) =>
+          ["ACTIVE", "COMPLETED", "DISPUTED", "NO_SHOW"].includes(r.status) ||
+          r.dispute_status === "RELEASED",
       ) ?? [];
     return (
       <section>
@@ -155,13 +174,7 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                       : ""}
                   </small>
                 </div>
-                <span className="statusPill">
-                  {r.completed_at
-                    ? "Completed"
-                    : r.confirmed_by_me || r.confirmed_by_peer
-                      ? "Awaiting confirmation"
-                      : "Reserved"}
-                </span>
+                <span className="statusPill">{reservationStatus(r)}</span>
                 <button
                   className="outlineAction"
                   onClick={() => {
@@ -328,7 +341,32 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                         {displayTime(a.starts_at)} to {displayTime(a.ends_at)}
                       </small>
                     </div>
-                    <span className="statusPill">{a.status}</span>
+                    <span className="statusPill">
+                      {a.status === "NO_SHOW" ? "Missed pickup" : a.status}
+                    </span>
+                    {a.can_report_missed && (
+                      <details className="handoverPanel">
+                        <summary>Report missed pickup</summary>
+                        <form
+                          className="dealForm"
+                          onSubmit={form((fields) => ({
+                            operation: "report-missed-appointment",
+                            appointmentId: a.id,
+                            agree: fields.get("agree") === "on",
+                          }))}
+                        >
+                          <p>
+                            If there is a handover claim or dispute, the
+                            reservation stays on hold.
+                          </p>
+                          <label className="dealCheck">
+                            <input type="checkbox" name="agree" required />
+                            The pickup did not take place.
+                          </label>
+                          <button disabled={busy}>Record missed pickup</button>
+                        </form>
+                      </details>
+                    )}
                     {a.status === "PROPOSED" && !a.mine && (
                       <>
                         <button
@@ -442,14 +480,22 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                         {Number(r.amount) === 0 ? "Free" : "AED " + r.amount}
                       </strong>
                       <small>
-                        {r.completed_at
-                          ? "Completed " + displayTime(r.completed_at)
-                          : r.confirmed_by_me || r.confirmed_by_peer
-                            ? "Handover confirmation started"
-                            : "Expires " + displayTime(r.expires_at)}
+                        {r.resolved_at
+                          ? "Reviewed " + displayTime(r.resolved_at)
+                          : r.status === "DISPUTED" || r.status === "NO_SHOW"
+                            ? null
+                            : r.completed_at
+                              ? "Completed " + displayTime(r.completed_at)
+                              : r.confirmed_by_me || r.confirmed_by_peer
+                                ? "Handover confirmation started"
+                                : "Expires " + displayTime(r.expires_at)}
                       </small>
                     </div>
-                    <span className="statusPill">{r.status}</span>
+                    <span className="statusPill">
+                      {r.dispute_status || r.status === "NO_SHOW"
+                        ? reservationStatus(r)
+                        : r.status}
+                    </span>
                     {r.status === "REQUESTED" && !thread.buyer && (
                       <>
                         <button
@@ -497,12 +543,30 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
                         </button>
                       )}
                     {r.status === "ACTIVE" && (
-                      <HandoverForm
-                        reservation={r}
-                        buyer={thread.buyer}
-                        busy={busy}
-                        submit={form}
-                      />
+                      <>
+                        <HandoverForm
+                          reservation={r}
+                          buyer={thread.buyer}
+                          busy={busy}
+                          submit={form}
+                        />
+                        <DisputeForm
+                          reservation={r}
+                          busy={busy}
+                          action={action}
+                        />
+                      </>
+                    )}
+                    {r.status === "DISPUTED" && (
+                      <p className="handoverPanel">
+                        The listing stays reserved while this case is reviewed.
+                      </p>
+                    )}
+                    {r.dispute_status === "RELEASED" && (
+                      <p className="handoverPanel">
+                        An administrator released this reservation. The exchange
+                        remains unconfirmed.
+                      </p>
                     )}
                   </div>
                 ))}
@@ -512,6 +576,79 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
         </div>
       )}
     </section>
+  );
+}
+
+const disputeFields = z.object({
+  reason: z.enum(["ITEM", "CASH", "OTHER"]),
+  description: z.string().trim().min(1).max(1000),
+});
+function DisputeForm({
+  reservation,
+  busy,
+  action,
+}: {
+  reservation: Reservation;
+  busy: boolean;
+  action: (values: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<z.infer<typeof disputeFields>>();
+  return (
+    <details className="handoverPanel">
+      <summary>Report a handover problem</summary>
+      <form
+        className="dealForm"
+        onSubmit={handleSubmit(async (values) => {
+          const parsed = disputeFields.safeParse(values);
+          if (!parsed.success) {
+            setError("description", {
+              message: "Describe the problem in 1 to 1,000 characters.",
+            });
+            return;
+          }
+          if (
+            await action({
+              operation: "open-handover-dispute",
+              reservationId: reservation.id,
+              ...parsed.data,
+            })
+          )
+            reset();
+        })}
+      >
+        <p>
+          Your community administrator can review your description and messages
+          already sent in this conversation.
+        </p>
+        <label>
+          Reason
+          <select {...register("reason")}>
+            <option value="ITEM">Item handover</option>
+            {Number(reservation.amount) > 0 && (
+              <option value="CASH">Cash amount</option>
+            )}
+            <option value="OTHER">Other</option>
+          </select>
+        </label>
+        <label>
+          What happened?
+          <textarea
+            {...register("description")}
+            maxLength={1000}
+            required
+            aria-invalid={!!errors.description}
+          />
+        </label>
+        {errors.description && <p role="alert">{errors.description.message}</p>}
+        <button disabled={busy}>Submit dispute</button>
+      </form>
+    </details>
   );
 }
 

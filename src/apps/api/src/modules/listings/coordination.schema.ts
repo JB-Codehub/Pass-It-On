@@ -26,6 +26,13 @@ export const coordination = [
   response.extend({ operation: z.literal("respond-appointment") }).strict(),
   thread
     .extend({
+      operation: z.literal("report-missed-appointment"),
+      appointmentId: z.uuid(),
+      agree: z.literal(true),
+    })
+    .strict(),
+  thread
+    .extend({
       operation: z.literal("request-appointment-change"),
       appointmentId: z.uuid(),
       startsAt: z.iso.datetime(),
@@ -44,6 +51,14 @@ export const coordination = [
     })
     .strict(),
   response.extend({ operation: z.literal("respond-reservation") }).strict(),
+  thread
+    .extend({
+      operation: z.literal("open-handover-dispute"),
+      reservationId: z.uuid(),
+      reason: z.enum(["ITEM", "CASH", "OTHER"]),
+      description: z.string().trim().min(1).max(1000),
+    })
+    .strict(),
   thread
     .extend({
       operation: z.literal("confirm-handover"),

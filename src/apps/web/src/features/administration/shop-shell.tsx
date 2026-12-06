@@ -186,6 +186,7 @@ export function Shell({
                 ["Services", "marketplace"],
                 ["Users", "profile"],
                 ["Admin", "settings"],
+                ["Deal oversight", "transaction"],
               ].map(([name, icon]) => (
                 <button
                   key={name}
