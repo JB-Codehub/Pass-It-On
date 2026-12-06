@@ -47,3 +47,7 @@ Seller availability is an optional listing window with an optional collection de
 ## Community and post redesign
 
 New communities start as drafts. Platform administrators save the existing fields in a modal and activate the draft when it is ready for resident invitations. This supersedes the immediate-activation behavior of FRM-005. Category additions become active immediately within the current community, superseding the approval queue in D05. Previously pending categories become active. Staff can be added by name and phone, with an activation link for new identities or a scoped grant for existing active accounts. Password-only staff access is enabled on the isolated hosted demo. Production staff still use passkeys.
+
+## Public welcome page
+
+The root route presents Pass It On before sign-in. Static editorial artwork and product descriptions are public. Joining continues through an invitation link or QR code distributed by the community administrator, and listings remain restricted to approved residents as required by D01. Pointer-driven perspective and scroll motion respect the visitor’s reduced-motion setting.

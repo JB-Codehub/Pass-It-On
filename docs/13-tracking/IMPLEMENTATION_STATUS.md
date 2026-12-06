@@ -67,3 +67,9 @@ Login, resident registration and staff activation use the same inline password e
 ## Handover and transaction history
 
 Buyers and sellers confirm free or cash handovers independently. Paid confirmations must match the frozen reservation amount. A first claim protects the reservation pending the other participant. Matching confirmations create one transaction and move the listing to sold. Residents review completed exchanges in Transactions. Dispute adjudication remains a separate workflow.
+
+## Public welcome page
+
+UX-01 replaces the root sign-in redirect with an editorial introduction, original 3D-rendered artwork, pointer-driven tilt, responsive section navigation, invitation guidance and direct sign-in. The welcome browser scenarios map to AC-UX-01-01 through AC-UX-01-04 and cover guest access, invite guidance, the private marketplace gate, viewport widths and reduced motion.
+
+Local verification passed for lint, typecheck, build, 13 unit tests, 3 isolated PostgreSQL integration tests, and 13 Cucumber scenarios with 56 steps. Desktop and mobile visuals were reviewed at 1440px and 390px, and the browser suite checks six widths from 360px to 1920px.

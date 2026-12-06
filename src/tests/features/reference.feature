@@ -1,4 +1,15 @@
 Feature: Synthetic design references
+  @AC-UX-01-01 @AC-UX-01-02 @AC-UX-01-03
+  Scenario: Learn about Pass It On before signing in
+    Given a guest opens the Pass It On welcome page
+    When the guest follows the invitation instructions
+    Then the guest can sign in and the marketplace still requires access
+
+  @AC-UX-01-04
+  Scenario: Explore the artwork on desktop and mobile
+    Given a guest opens the Pass It On welcome page
+    Then the welcome page fits supported widths and the artwork respects motion preferences
+
   @AC-UX-07-02 @AC-UX-08-02 @AC-UX-09-02
   Scenario: Find a giveaway and read the listing
     Given the resident home reference is open

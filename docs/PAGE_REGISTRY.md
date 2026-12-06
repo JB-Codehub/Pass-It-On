@@ -2,7 +2,7 @@
 Each page is a target specification; route mapping proposed. Starter status indicates source only, not passing tests.
 | ID | Page | Route | Role | Status |
 |---|---|---|---|---|
-| UX-01 | [WELCOME](pages/UX-01_WELCOME.md) | `/` | Guest | Starter source; partial/unverified |
+| UX-01 | [WELCOME](pages/UX-01_WELCOME.md) | `/` | Guest | Implemented |
 | UX-02 | [INVITATION](pages/UX-02_INVITATION.md) | `/join/[token]` | Guest | Starter source; partial/unverified |
 | UX-03 | [LOGIN](pages/UX-03_LOGIN.md) | `/login` | Guest | Starter source; partial/unverified |
 | UX-04 | [DEVICE_SECURITY](pages/UX-04_DEVICE_SECURITY.md) | `/security` | Authenticated | Starter source; partial/unverified |

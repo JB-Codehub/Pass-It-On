@@ -30,6 +30,51 @@ Before(async function () {
 After(async function () {
   await this.context.close();
 });
+Given("a guest opens the Pass It On welcome page", async function () {
+  const response = await this.page.goto("/");
+  assert.equal(response.status(), 200);
+  await this.page.getByRole("heading", { name: "Good things deserve another home." }).waitFor();
+});
+When("the guest follows the invitation instructions", async function () {
+  await this.page.getByRole("link", { name: "How to join" }).click();
+  assert.equal(new URL(this.page.url()).hash, "#invitation");
+  await this.page.getByText("Open your invitation link", { exact: false }).waitFor();
+});
+Then("the guest can sign in and the marketplace still requires access", async function () {
+  await this.page.locator("#invitation").getByRole("link", { name: "Sign in" }).click();
+  await this.page.waitForURL("**/login");
+  await this.page.getByRole("heading", { name: "Sign in" }).waitFor();
+  const response = await this.page.goto("/marketplace");
+  assert.equal(response.status(), 401);
+  await this.page.getByRole("heading", { name: "Sign-in required" }).waitFor();
+});
+Then("the welcome page fits supported widths and the artwork respects motion preferences", async function () {
+  await mkdir("reports/reference", { recursive: true });
+  for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+    await this.page.setViewportSize({ width, height: 900 });
+    assert.ok(await this.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Welcome overflow at ${width}px`);
+    assert.equal(await this.page.getByRole("navigation", { name: "Welcome" }).evaluate((element) => getComputedStyle(element).position), "static");
+    if ([390, 1440].includes(width)) {
+      await this.page.screenshot({ path: `reports/reference/welcome-${width}.png`, fullPage: true, animations: "disabled" });
+    }
+  }
+  await this.page.setViewportSize({ width: 1440, height: 900 });
+  await this.page.emulateMedia({ reducedMotion: "no-preference" });
+  const layers = this.page.locator("[data-tilt-layer]");
+  for (const layer of await layers.all()) {
+    await layer.scrollIntoViewIfNeeded();
+    await layer.hover({ position: { x: 50, y: 50 } });
+    assert.ok(await layer.evaluate((element) => Number.parseFloat(element.style.getPropertyValue("--tilt-y")) < 0));
+    await this.page.mouse.move(1, 1);
+    assert.equal(await layer.evaluate((element) => element.style.getPropertyValue("--tilt-y")), "");
+  }
+  const hero = layers.first();
+  await this.page.emulateMedia({ reducedMotion: "reduce" });
+  await hero.scrollIntoViewIfNeeded();
+  await hero.hover({ position: { x: 50, y: 50 } });
+  assert.equal(await hero.evaluate((element) => getComputedStyle(element).transform), "none");
+  assert.equal(await this.page.locator("html").evaluate((element) => getComputedStyle(element).scrollBehavior), "auto");
+});
 Given("the resident home reference is open", async function () {
   await this.page.goto("/reference/home");
 });
