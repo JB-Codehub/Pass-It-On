@@ -34,12 +34,15 @@ Given("a guest opens the Pass It On welcome page", async function () {
   const response = await this.page.goto("/");
   assert.equal(response.status(), 200);
   await this.page
-    .getByRole("heading", { name: "Good things deserve another home." })
+    .getByRole("heading", { name: /Good things come around/ })
     .waitFor();
 });
 When("the guest follows the invitation instructions", async function () {
-  await this.page.getByRole("link", { name: "How to join" }).click();
-  assert.equal(new URL(this.page.url()).hash, "#invitation");
+  await this.page
+    .locator("#discover")
+    .getByRole("link", { name: "Join your community" })
+    .click();
+  assert.equal(new URL(this.page.url()).hash, "#onboarding");
   await this.page
     .getByText("Open your invitation link", { exact: false })
     .waitFor();
@@ -48,10 +51,14 @@ Then(
   "the guest can sign in and the marketplace still requires access",
   async function () {
     await this.page
-      .locator("#invitation")
+      .locator("#onboarding")
       .getByRole("link", { name: "Sign in" })
       .click();
-    await this.page.waitForURL("**/login");
+    await this.page.waitForURL(
+      (url) =>
+        url.pathname === "/login" &&
+        url.searchParams.get("returnTo") === "/#onboarding",
+    );
     await this.page.getByRole("heading", { name: "Sign in" }).waitFor();
     const response = await this.page.goto("/marketplace");
     assert.equal(response.status(), 401);
@@ -63,65 +70,74 @@ Then(
 Then(
   "the welcome page fits supported widths and the artwork respects motion preferences",
   async function () {
-    await mkdir("reports/reference", { recursive: true });
+    await mkdir("reports/landing", { recursive: true });
+    const page = this.page;
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const width of [360, 390, 768, 1024, 1440, 1920]) {
-      await this.page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: 900 });
       assert.ok(
-        await this.page.evaluate(
+        await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
-        `Welcome overflow at ${width}px`,
+        "Landing overflow at " + width,
+      );
+      const trust = page.locator("#trust");
+      assert.ok(
+        await trust.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        "Trust cards overflow at " + width,
       );
       assert.equal(
-        await this.page
-          .getByRole("navigation", { name: "Welcome" })
-          .evaluate((element) => getComputedStyle(element).position),
-        "static",
+        await page
+          .locator("[data-hero-line]")
+          .first()
+          .evaluate((el) => getComputedStyle(el).opacity),
+        "1",
       );
+      const hero = page.locator("#discover img").first();
+      await hero.evaluate((el) => el.decode());
       if ([390, 1440].includes(width)) {
-        await this.page.screenshot({
-          path: `reports/reference/welcome-${width}.png`,
-          fullPage: true,
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({
+          path: "reports/landing/hero-" + width + ".png",
+          animations: "disabled",
+        });
+        await trust.evaluate((element) =>
+          element.scrollIntoView({ block: "start", behavior: "instant" }),
+        );
+        await page.screenshot({
+          path: "reports/landing/trust-" + width + ".png",
           animations: "disabled",
         });
       }
     }
-    await this.page.setViewportSize({ width: 1440, height: 900 });
-    await this.page.emulateMedia({ reducedMotion: "no-preference" });
-    const layers = this.page.locator("[data-tilt-layer]");
-    for (const layer of await layers.all()) {
-      await layer.scrollIntoViewIfNeeded();
-      await layer.hover({ position: { x: 50, y: 50 } });
-      assert.ok(
-        await layer.evaluate(
-          (element) =>
-            Number.parseFloat(element.style.getPropertyValue("--tilt-y")) < 0,
-        ),
-      );
-      await this.page.mouse.move(1, 1);
-      assert.equal(
-        await layer.evaluate((element) =>
-          element.style.getPropertyValue("--tilt-y"),
-        ),
-        "",
-      );
-    }
-    const hero = layers.first();
-    await this.page.emulateMedia({ reducedMotion: "reduce" });
-    await hero.scrollIntoViewIfNeeded();
-    await hero.hover({ position: { x: 50, y: 50 } });
+    const handover = page.getByAltText(/Dubai neighbours pass a box/);
+    await handover.scrollIntoViewIfNeeded();
+    await handover.evaluate((image) => image.decode());
+    assert.match(await handover.getAttribute("src"), /neighbourhood-handover/);
+    await handover.hover();
     assert.equal(
-      await hero.evaluate((element) => getComputedStyle(element).transform),
+      await handover.evaluate((image) => getComputedStyle(image).scale),
       "none",
     );
-    assert.equal(
-      await this.page
-        .locator("html")
-        .evaluate((element) => getComputedStyle(element).scrollBehavior),
-      "auto",
-    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.waitForFunction(() => {
+      const image = document.querySelector('img[alt^="Dubai neighbours pass a box"]');
+      return image && getComputedStyle(image).scale === "1.035";
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    const drawer = page.getByRole("dialog", { name: "Mobile navigation" });
+    await drawer.getByRole("link", { name: "Local offers" }).click();
+    await page.waitForURL((url) => url.hash === "#offers");
+    await drawer.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => {
+      const top = document.querySelector("#offers")?.getBoundingClientRect().top;
+      return top >= 60 && top <= 115;
+    }, null, { timeout: 10_000 });
   },
 );
+
 Given("the resident home reference is open", async function () {
   await this.page.goto("/reference/home");
 });
@@ -230,7 +246,9 @@ When(
     );
     await page.waitForFunction(() => {
       const input = document.querySelector('select[name="price"]');
-      return input && getComputedStyle(input, "::picker(select)").opacity === "1";
+      return (
+        input && getComputedStyle(input, "::picker(select)").opacity === "1"
+      );
     });
     await mkdir("reports/reference", { recursive: true });
     await page.screenshot({

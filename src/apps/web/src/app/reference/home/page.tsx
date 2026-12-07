@@ -26,7 +26,7 @@ export default function Home() {
         </div>
         <Image
           priority
-          src="/assets/banners/community-sharing.webp"
+          src="/assets/welcome/neighbourhood-handover.webp"
           width={850}
           height={650}
           alt="Neighbours exchanging a box in a shared community garden"

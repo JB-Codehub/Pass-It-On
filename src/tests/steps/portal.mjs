@@ -20,6 +20,8 @@ async function resident(world, name, href) {
   const phone = "+1202" + String(randomInt(1000000, 9999999));
   world.residentPhones ??= {};
   world.residentPhones[name] = phone;
+  world.residentCredentials ??= {};
+  world.residentCredentials[name] = { phone, password: pass };
   for (const [key, value] of Object.entries({
     name,
     phone,
@@ -943,5 +945,61 @@ When(
     await until.click();
     await calendar.getByRole("button", { name: "Clear range" }).click();
     await page.setViewportSize({ width: 1280, height: 900 });
+  },
+);
+
+Then(
+  "resident sign-in returns to the selected landing section",
+  async function () {
+    const context = await this.context.browser().newContext({
+      baseURL: process.env.PIO_WEB_URL,
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(
+        "/login?returnTo=https%3A%2F%2Fexample.test%2F%23services",
+      );
+      assert.equal(
+        await page.getByRole("link", { name: /Back to Pass It On/ }).count(),
+        0,
+      );
+      await page.goto("/#services");
+      const header = page.locator(".pio-landing header");
+      await header.getByRole("link", { name: "Sign in", exact: true }).click();
+      await page.waitForURL(
+        (url) =>
+          url.pathname === "/login" &&
+          url.searchParams.get("returnTo") === "/#services",
+      );
+      await page.getByRole("link", { name: /Back to Pass It On/ }).click();
+      await page.waitForURL(
+        (url) => url.pathname === "/" && url.hash === "#services",
+      );
+      await header.getByRole("link", { name: "Sign in", exact: true }).click();
+      const { phone, password } =
+        this.residentCredentials["Synthetic Neighbour"];
+      await page.getByLabel("Phone number or username").fill(phone);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.waitForURL(
+        (url) => url.pathname === "/" && url.hash === "#services",
+      );
+      await page.waitForFunction(() => {
+        const section = document.querySelector("#services");
+        const top = section?.getBoundingClientRect().top ?? -1;
+        return top >= 60 && top <= 115;
+      });
+      await header
+        .getByRole("link", { name: "Open marketplace", exact: true })
+        .click();
+      await page.waitForURL("**/marketplace");
+      await page
+        .getByRole("heading", { name: "Marketplace", exact: true })
+        .waitFor();
+    } finally {
+      await context.close();
+    }
   },
 );

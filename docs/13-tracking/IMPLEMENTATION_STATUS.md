@@ -105,3 +105,13 @@ All existing single-select fields share an accessible trigger style. Supported b
 ## Post & Sell refinements
 
 Migration 014 adds private working drafts, including partial fields, recoverable media, version checks, and atomic closure when the listing is saved or submitted. My posts shows working drafts. The composer offers a shared availability calendar with disabled past dates and times, hidden horizontal scrollbar tracks, inline category matching, and footer submission with a confirmation toast. These changes refine the existing listing workstream.
+
+## Public welcome refinements
+
+UX-01 uses an editorial landing layout with original UAE neighbourhood photography. Landing styles are scoped away from the resident portal. The trust cards stack their copy on narrow screens and use light text on the forest background. Mobile navigation restores scroll to the selected section after closing. Recognized section links survive the sign-in flow for approved residents and are covered by the portal behavior test. Staff and pending residents retain their existing destinations. See [UX-01](../pages/UX-01_WELCOME.md) for the routing rules and image prompts.
+
+Local verification passed lint, type checking, the workspace build, 20 unit and isolated PostgreSQL integration tests, and 16 Cucumber scenarios with 74 steps. Chromium checks covered six widths from 360 to 1920 pixels. The trust section's eyebrow and introductory text measured 5.27:1 and 6.32:1 against the forest background.
+
+The HD artwork refresh adds a branded neighbour-to-neighbour handover and a pre-loved furniture photograph. The artwork scenario for AC-UX-01-04 checks that the handover loads and that photo hover motion respects the browser's reduced-motion preference. The hosted demo has three synthetic role accounts scoped to its dedicated database and its own example community. Credential material is kept outside tracked files.
+
+The Vercel demo API and web projects were released on December 7, 2026. Migrations 012 through 014 ran on the dedicated demo database. HTTPS browser checks verified that the Super Admin reaches platform administration, the Community Admin reaches only the synthetic community, and the tenant reaches the marketplace and is denied admin access.

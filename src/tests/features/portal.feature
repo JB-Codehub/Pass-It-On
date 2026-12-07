@@ -5,6 +5,7 @@ Feature: Residents share approved items in their community
     When I create a community from the Community tab
     Then the new community can issue a resident invitation
     Given two registered and approved residents of this community
+    Then resident sign-in returns to the selected landing section
     When the seller recovers a partial autosave and selects future availability
     When the seller adds a category and can select it immediately
     And the seller drops listing photos and a video and submits for review

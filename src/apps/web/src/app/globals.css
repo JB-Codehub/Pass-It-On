@@ -43,12 +43,12 @@
 body {
   margin: 0;
 }
-header,
-main {
+header:not(:where(.pio-landing *)),
+main:not(:where(.pio-landing *)) {
   max-width: 1440px;
   margin: auto;
 }
-header {
+header:not(:where(.pio-landing *)) {
   padding: 16px 5vw;
   border-bottom: 1px solid var(--line);
   display: flex;
@@ -56,21 +56,21 @@ header {
   justify-content: space-between;
   gap: 16px;
 }
-nav {
+nav:not(:where(.pio-landing *)) {
   display: flex;
   gap: 20px;
 }
-a {
+a:not(:where(.pio-landing *)) {
   color: inherit;
   text-underline-offset: 4px;
 }
-nav a,
+nav a:not(:where(.pio-landing *)),
 .brand,
 .button,
 .item {
   text-decoration: none;
 }
-nav a,
+nav a:not(:where(.pio-landing *)),
 .quiet,
 .sectionHead a {
   padding: 12px 4px;
@@ -106,35 +106,35 @@ nav a,
   background: white;
   z-index: 5;
 }
-main {
+main:not(:where(.pio-landing *)) {
   padding: 40px 5vw 72px;
 }
-section + section {
+section + section:not(:where(.pio-landing *)) {
   margin-top: 50px;
 }
-h1,
-h2,
-h3,
-p {
+h1:not(:where(.pio-landing *)),
+h2:not(:where(.pio-landing *)),
+h3:not(:where(.pio-landing *)),
+p:not(:where(.pio-landing *)) {
   margin: 0;
 }
-h1,
-h2 {
+h1:not(:where(.pio-landing *)),
+h2:not(:where(.pio-landing *)) {
   font-family: Georgia, serif;
   font-weight: 400;
   letter-spacing: -0.045em;
   line-height: 1.06;
 }
-h1 {
+h1:not(:where(.pio-landing *)) {
   font-size: clamp(2.8rem, 5vw, 5.8rem);
 }
-h2 {
+h2:not(:where(.pio-landing *)) {
   font-size: clamp(1.75rem, 3.2vw, 3.25rem);
 }
-h3 {
+h3:not(:where(.pio-landing *)) {
   font-weight: 600;
 }
-p {
+p:not(:where(.pio-landing *)) {
   line-height: 1.6;
   margin: 14px 0;
   color: var(--muted);
@@ -165,7 +165,7 @@ p {
   margin: 23px 0;
 }
 .button,
-button {
+button:not(:where(.pio-landing *)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -211,7 +211,7 @@ button {
   font-size: 0.9rem;
 }
 .item:hover h3,
-nav a:hover {
+nav a:not(:where(.pio-landing *)):hover {
   text-decoration: underline;
 }
 .detail {
@@ -229,13 +229,13 @@ nav a:hover {
   flex: 1;
   min-width: 185px;
 }
-label {
+label:not(:where(.pio-landing *)) {
   display: grid;
   gap: 6px;
   font-weight: 600;
 }
-input,
-textarea {
+input:not(:where(.pio-landing *)),
+textarea:not(:where(.pio-landing *)) {
   font: inherit;
   width: 100%;
   min-height: 44px;
@@ -284,10 +284,10 @@ hr {
   margin: 28px 0;
 }
 @media (max-width: 760px) {
-  main {
+  main:not(:where(.pio-landing *)) {
     padding: 24px 5vw 100px;
   }
-  header {
+  header:not(:where(.pio-landing *)) {
     padding: 10px 5vw;
   }
   .scope {
@@ -315,7 +315,7 @@ hr {
     align-items: start;
     flex-direction: column;
   }
-  nav {
+  nav:not(:where(.pio-landing *)) {
     position: fixed;
     bottom: 0;
     left: 0;
@@ -327,7 +327,7 @@ hr {
     gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
-  nav a {
+  nav a:not(:where(.pio-landing *)) {
     min-height: 48px;
   }
   .sectionHead a {

@@ -122,7 +122,7 @@ try {
   const guest = await newPage();
   const staff = await newPage();
   await navigate(guest, "/");
-  await heading(guest, /Good things deserve another home/);
+  await heading(guest, /Good things come around/);
   await capture(guest, "welcome", "Public welcome", "/");
   await navigate(guest, "/login");
   await heading(guest, "Sign in");
