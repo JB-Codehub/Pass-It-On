@@ -1498,7 +1498,7 @@ a.communityCard:hover {
   color: #193f32;
   transition: background-color 180ms ease;
 }
-.calendarDays > button:enabled:hover,
+.calendarDays > button:enabled:not([aria-pressed="true"]):hover,
 .calendarDays > button[data-in-range="true"] {
   background: #dcebd7;
 }
