@@ -19,14 +19,17 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
   }>();
   return (
     <section className="signSpread">
-      <Image
-        priority
-        src="/assets/welcome/neighbourhood-handover.webp"
-        alt="Neighbours sharing books and a toy in a Dubai courtyard"
-        width={1672}
-        height={941}
-        sizes="(max-width: 760px) 100vw, 50vw"
-      />
+      <figure>
+        <Image
+          priority
+          src="/assets/banners/community-sharing.webp"
+          alt="Neighbours passing a Pass It On box at a Dubai courtyard gathering"
+          width={1600}
+          height={900}
+          sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 525px"
+        />
+        <span className="signSpreadMark" aria-hidden="true" />
+      </figure>
       <div>
         <p className="overline">Resident &amp; staff access</p>
         {returnTo && (

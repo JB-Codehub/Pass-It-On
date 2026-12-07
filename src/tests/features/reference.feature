@@ -16,6 +16,11 @@ Feature: Synthetic design references
     Given a guest opens the Pass It On welcome page
     Then the welcome page fits supported widths and the artwork respects motion preferences
 
+  @AC-UX-01-04
+  Scenario: Load full-size chapter, offer, service, and sign-in photos
+    Given a guest opens the Pass It On welcome page
+    Then the refreshed photos decode for each selection and the sign-in image keeps its full frame
+
   @AC-UX-07-02 @AC-UX-08-02 @AC-UX-09-02
   Scenario: Find a giveaway and read the listing
     Given the resident home reference is open

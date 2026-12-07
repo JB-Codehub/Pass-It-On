@@ -141,6 +141,82 @@ Then(
 Given("the resident home reference is open", async function () {
   await this.page.goto("/reference/home");
 });
+
+Then(
+  "the refreshed photos decode for each selection and the sign-in image keeps its full frame",
+  async function () {
+    const page = this.page;
+    await mkdir("reports/landing", { recursive: true });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    async function verifyPhoto(photo, name, minWidth = 1500) {
+      await photo.scrollIntoViewIfNeeded();
+      const result = await photo.evaluate(async (element) => {
+        await element.decode();
+        const optimized = new URL(element.currentSrc);
+        const source = optimized.searchParams.get("url") ?? optimized.pathname;
+        const original = new Image();
+        original.src = source;
+        await original.decode();
+        return { source, width: original.naturalWidth };
+      });
+      assert.ok(result.source.endsWith("/" + name + ".webp"), result.source);
+      assert.ok(result.width >= minWidth, name + " uses a thumbnail source");
+    }
+
+    const offers = page.locator("#offers");
+    for (const [category, name] of [
+      ["Dining", "offer-courtyard-coffee"],
+      ["Groceries", "offer-garden-produce"],
+      ["Repairs", "offer-upholstery-restitch"],
+      ["Wellness", "offer-plant-repotting"],
+    ]) {
+      await offers.getByRole("button", { name: category, exact: true }).click();
+      const photo = offers.locator("img");
+      await verifyPhoto(photo, name);
+      if (category === "Groceries")
+        await photo.screenshot({ path: "reports/landing/offer-garden.png" });
+    }
+
+    const services = page.locator("#services");
+    for (const [title, name] of [
+      [/In-Community Furniture Shifting/, "service-furniture-shifting"],
+      [/Eco-Crate & Fragile Packaging/, "service-eco-packing"],
+      [/Deep Upholstery & Sofa Refresh/, "service-upholstery-cleaning"],
+      [/Timber & Appliance Tune-Up/, "service-home-repairs"],
+      [/Balcony & Garden Care/, "service-balcony-care"],
+      [/Same-Day Neighbourhood Van/, "service-local-delivery"],
+    ]) {
+      await services.getByRole("button", { name: title }).click();
+      const photo = services.locator("img");
+      await verifyPhoto(photo, name);
+      if (name === "service-eco-packing")
+        await photo.screenshot({ path: "reports/landing/service-packing.png" });
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const courtyard = page.getByAltText(/Date palms and limestone/).filter({ visible: true });
+    await verifyPhoto(courtyard, "chapter-five-courtyard");
+    await courtyard.screenshot({ path: "reports/landing/chapter-five-mobile.png" });
+    await page.goto("/login");
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const photo = page.locator(".signSpread figure img");
+      await verifyPhoto(photo, "community-sharing");
+      const mark = page.locator(".signSpreadMark");
+      assert.match(
+        await mark.evaluate((element) => getComputedStyle(element).backgroundImage),
+        /brand-mark\.webp/,
+      );
+      const frame = await photo.boundingBox();
+      assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.02);
+      await page.locator(".signSpread").screenshot({
+        path: "reports/landing/restored-login-" + width + ".png",
+      });
+    }
+  },
+);
 When("I explore the marketplace and filter to free items", async function () {
   await this.page.getByRole("link", { name: "Explore marketplace" }).click();
   await this.page.getByLabel("Price", { exact: true }).selectOption("free");

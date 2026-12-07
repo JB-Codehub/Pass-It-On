@@ -15,6 +15,8 @@ Server derives actor/scope; system IDs, timestamps, audit and status transitions
 ## UI layout
 Open vertical sections with headings, no nested cards. Desktop max form width 720px unless table/action drawer; mobile single column, sticky primary action when helpful, 44px touch targets. Use labels and inline field errors. Display read-only data distinctly. Confirm destructive operations.
 
+The courtyard photograph keeps its original 16:9 framing on desktop and mobile. The Pass It On mark sits over the original symbol on the handover box. The sign-in form follows the photograph on narrow screens.
+
 ## State, actions and failure
 
 Invalid credentials display an inline error with a correction. Temporary rate limits display a warning. Sign-in retains both field values and the submit button position when a request fails. Feedback remains visible during retries. Successful sign-in transitions to the authorized workspace.
