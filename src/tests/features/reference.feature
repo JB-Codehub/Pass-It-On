@@ -19,7 +19,7 @@ Feature: Synthetic design references
   @AC-UX-01-04
   Scenario: Load full-size chapter, offer, service, and sign-in photos
     Given a guest opens the Pass It On welcome page
-    Then the refreshed photos decode for each selection and the sign-in image keeps its full frame
+    Then the refreshed photos decode for each selection and sign-in uses the courtyard artwork across layouts
 
   @AC-UX-07-02 @AC-UX-08-02 @AC-UX-09-02
   Scenario: Find a giveaway and read the listing

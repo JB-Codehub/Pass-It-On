@@ -61,7 +61,7 @@ Shared prompt direction
 - `service-balcony-care.webp` — an adult gardener pruning lush container plants in a sunny residential balcony garden, with terracotta pots, herbs, a watering can and a glimpse of Dubai residential architecture. No overblown bokeh.
 - `service-local-delivery.webp` — a compact unbranded neighbourhood delivery van with its rear open, just beside a low-rise Dubai apartment building, an adult delivery worker in understated workwear lifting a tidy parcel from the van. Front and rear areas naturally in focus.
 
-Sign-in uses the original `public/assets/banners/community-sharing.webp` at its full 16:9 ratio. An image-edit pass explored replacing the box mark. The published page layers the existing official mark over that spot to preserve the original photograph exactly.
+The sign-in page uses the edited courtyard photograph described in the [login form](../forms/LOGIN_FORM.md). Its layout check verifies a full-height desktop image and a shorter mobile crop.
 
 ## Earlier artwork generation
 

@@ -116,4 +116,4 @@ The HD artwork refresh adds a branded neighbour-to-neighbour handover and a pre-
 
 The Vercel demo API and web projects were released on December 7, 2026. Migrations 012 through 014 ran on the dedicated demo database. HTTPS browser checks verified that the Super Admin reaches platform administration, the Community Admin reaches only the synthetic community, and the tenant reaches the marketplace and is denied admin access.
 
-The welcome photo refresh replaces the Chapter 5 courtyard, all four offers, and all six Practical Help illustrations. Sign-in restores the original courtyard photograph with the brand mark on the handover box and preserves its full frame at desktop and mobile widths.
+The welcome photo refresh replaces the Chapter 5 courtyard, all four offers, and all six Practical Help illustrations. Sign-in uses a bin-free edit of the original courtyard with a smaller Pass It On mark printed on the handover box. The artwork fills the desktop panel and uses a shorter crop on mobile.

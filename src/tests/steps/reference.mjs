@@ -143,7 +143,7 @@ Given("the resident home reference is open", async function () {
 });
 
 Then(
-  "the refreshed photos decode for each selection and the sign-in image keeps its full frame",
+  "the refreshed photos decode for each selection and sign-in uses the courtyard artwork across layouts",
   async function () {
     const page = this.page;
     await mkdir("reports/landing", { recursive: true });
@@ -203,16 +203,20 @@ Then(
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const photo = page.locator(".signSpread figure img");
-      await verifyPhoto(photo, "community-sharing");
-      const mark = page.locator(".signSpreadMark");
-      assert.match(
-        await mark.evaluate((element) => getComputedStyle(element).backgroundImage),
-        /brand-mark\.webp/,
-      );
+      await verifyPhoto(photo, "signin-courtyard");
       const frame = await photo.boundingBox();
-      assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.02);
-      await page.locator(".signSpread").screenshot({
-        path: "reports/landing/restored-login-" + width + ".png",
+      const spread = page.locator(".signSpread");
+      const layout = await spread.boundingBox();
+      if (width === 1440) {
+        assert.ok(Math.abs(frame.height - layout.height) < 1);
+        assert.equal(frame.y, layout.y);
+      } else {
+        assert.ok(Math.abs(frame.width - layout.width) < 2);
+        assert.ok(Math.abs(frame.width / frame.height - 2) < 0.02);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await spread.screenshot({
+        path: "reports/landing/signin-courtyard-" + width + ".png",
       });
     }
   },

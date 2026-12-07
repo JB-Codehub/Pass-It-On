@@ -18,17 +18,15 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
     tone: "error" | "warning";
   }>();
   return (
-    <section className="signSpread">
+    <section className="signSpread" aria-labelledby="sign-in-title">
       <figure>
         <Image
           priority
-          src="/assets/banners/community-sharing.webp"
+          src="/assets/banners/signin-courtyard.webp"
           alt="Neighbours passing a Pass It On box at a Dubai courtyard gathering"
-          width={1600}
-          height={900}
-          sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 525px"
+          fill
+          sizes="(max-width: 780px) 90vw, 1100px"
         />
-        <span className="signSpreadMark" aria-hidden="true" />
       </figure>
       <div>
         <p className="overline">Resident &amp; staff access</p>
@@ -37,7 +35,7 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
             ← Back to Pass It On
           </Link>
         )}
-        <h1>Sign in</h1>
+        <h1 id="sign-in-title">Sign in</h1>
         <p>Enter your resident phone number or staff username.</p>
         <form
           method="post"
@@ -91,6 +89,9 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
             registration={register("password")}
             autoComplete="current-password"
           />
+          <button className="signSpreadSubmit" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in…" : "Sign in"}
+          </button>
           <div className="feedbackSlotReserved">
             <Feedback>
               {message?.tone === "error" ? message.text : undefined}
@@ -99,9 +100,6 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
               {message?.tone === "warning" ? message.text : undefined}
             </Feedback>
           </div>
-          <button disabled={isSubmitting}>
-            {isSubmitting ? "Signing in…" : "Sign in"}
-          </button>
         </form>
       </div>
     </section>

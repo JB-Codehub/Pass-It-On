@@ -1,37 +1,27 @@
 .signSpread {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  min-height: 36rem;
   background: var(--sand);
   border-radius: 16px;
   overflow: hidden;
 }
 .signSpread > figure {
   position: relative;
-  align-self: center;
-  margin: 0 0 0 clamp(12px, 2vw, 28px);
-  border-radius: 12px;
-  overflow: hidden;
+  margin: 0;
+  background: #dddbc9;
 }
 .signSpread > figure > img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.signSpreadMark {
-  position: absolute;
-  /* Position on the handover box in the original, uncropped photograph. */
-  left: 39.15%;
-  top: 64.45%;
-  width: 5.3%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #faf8f0 url("/assets/brand/brand-mark.webp") center / 100%
-    no-repeat;
+  object-fit: cover;
+  object-position: 38% 58%;
 }
 .signSpread > div {
-  padding: clamp(18px, 4vw, 60px);
+  align-self: center;
+  min-width: 0;
+  padding: clamp(24px, 4.2vw, 64px);
+}
+.signSpread h1 {
+  font-size: clamp(2.7rem, 5.5vw, 4.8rem);
 }
 .passwordField label {
   margin-bottom: 6px;
@@ -57,21 +47,31 @@
 .passwordFieldToggle:hover {
   background: var(--sand);
 }
-.signSpread form > button:last-child {
-  display: block;
+.signSpread .signSpreadSubmit {
   width: 100%;
-  margin-top: 16px;
+  min-height: 48px;
+  margin-block-start: 0.875rem;
+}
+.signSpreadSubmit:enabled:hover {
+  background: #2b5844;
+}
+.signSpread .feedbackSlotReserved {
+  min-block-size: 4.75rem;
+  margin-block-end: 0;
 }
 .composer:has(.signSpread) {
-  max-width: 1050px;
+  max-width: 1140px;
 }
-@media (max-width: 700px) {
+@media (max-width: 780px) {
   .signSpread {
     grid-template-columns: 1fr;
+    min-height: 0;
   }
   .signSpread > figure {
-    margin: 0;
-    border-radius: 0;
+    aspect-ratio: 16 / 8;
+  }
+  .signSpread > figure > img {
+    object-position: center 65%;
   }
 }
 .portalBar {
