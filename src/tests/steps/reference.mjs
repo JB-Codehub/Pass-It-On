@@ -33,48 +33,95 @@ After(async function () {
 Given("a guest opens the Pass It On welcome page", async function () {
   const response = await this.page.goto("/");
   assert.equal(response.status(), 200);
-  await this.page.getByRole("heading", { name: "Good things deserve another home." }).waitFor();
+  await this.page
+    .getByRole("heading", { name: "Good things deserve another home." })
+    .waitFor();
 });
 When("the guest follows the invitation instructions", async function () {
   await this.page.getByRole("link", { name: "How to join" }).click();
   assert.equal(new URL(this.page.url()).hash, "#invitation");
-  await this.page.getByText("Open your invitation link", { exact: false }).waitFor();
+  await this.page
+    .getByText("Open your invitation link", { exact: false })
+    .waitFor();
 });
-Then("the guest can sign in and the marketplace still requires access", async function () {
-  await this.page.locator("#invitation").getByRole("link", { name: "Sign in" }).click();
-  await this.page.waitForURL("**/login");
-  await this.page.getByRole("heading", { name: "Sign in" }).waitFor();
-  const response = await this.page.goto("/marketplace");
-  assert.equal(response.status(), 401);
-  await this.page.getByRole("heading", { name: "Sign-in required" }).waitFor();
-});
-Then("the welcome page fits supported widths and the artwork respects motion preferences", async function () {
-  await mkdir("reports/reference", { recursive: true });
-  for (const width of [360, 390, 768, 1024, 1440, 1920]) {
-    await this.page.setViewportSize({ width, height: 900 });
-    assert.ok(await this.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Welcome overflow at ${width}px`);
-    assert.equal(await this.page.getByRole("navigation", { name: "Welcome" }).evaluate((element) => getComputedStyle(element).position), "static");
-    if ([390, 1440].includes(width)) {
-      await this.page.screenshot({ path: `reports/reference/welcome-${width}.png`, fullPage: true, animations: "disabled" });
+Then(
+  "the guest can sign in and the marketplace still requires access",
+  async function () {
+    await this.page
+      .locator("#invitation")
+      .getByRole("link", { name: "Sign in" })
+      .click();
+    await this.page.waitForURL("**/login");
+    await this.page.getByRole("heading", { name: "Sign in" }).waitFor();
+    const response = await this.page.goto("/marketplace");
+    assert.equal(response.status(), 401);
+    await this.page
+      .getByRole("heading", { name: "Sign-in required" })
+      .waitFor();
+  },
+);
+Then(
+  "the welcome page fits supported widths and the artwork respects motion preferences",
+  async function () {
+    await mkdir("reports/reference", { recursive: true });
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+      await this.page.setViewportSize({ width, height: 900 });
+      assert.ok(
+        await this.page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        `Welcome overflow at ${width}px`,
+      );
+      assert.equal(
+        await this.page
+          .getByRole("navigation", { name: "Welcome" })
+          .evaluate((element) => getComputedStyle(element).position),
+        "static",
+      );
+      if ([390, 1440].includes(width)) {
+        await this.page.screenshot({
+          path: `reports/reference/welcome-${width}.png`,
+          fullPage: true,
+          animations: "disabled",
+        });
+      }
     }
-  }
-  await this.page.setViewportSize({ width: 1440, height: 900 });
-  await this.page.emulateMedia({ reducedMotion: "no-preference" });
-  const layers = this.page.locator("[data-tilt-layer]");
-  for (const layer of await layers.all()) {
-    await layer.scrollIntoViewIfNeeded();
-    await layer.hover({ position: { x: 50, y: 50 } });
-    assert.ok(await layer.evaluate((element) => Number.parseFloat(element.style.getPropertyValue("--tilt-y")) < 0));
-    await this.page.mouse.move(1, 1);
-    assert.equal(await layer.evaluate((element) => element.style.getPropertyValue("--tilt-y")), "");
-  }
-  const hero = layers.first();
-  await this.page.emulateMedia({ reducedMotion: "reduce" });
-  await hero.scrollIntoViewIfNeeded();
-  await hero.hover({ position: { x: 50, y: 50 } });
-  assert.equal(await hero.evaluate((element) => getComputedStyle(element).transform), "none");
-  assert.equal(await this.page.locator("html").evaluate((element) => getComputedStyle(element).scrollBehavior), "auto");
-});
+    await this.page.setViewportSize({ width: 1440, height: 900 });
+    await this.page.emulateMedia({ reducedMotion: "no-preference" });
+    const layers = this.page.locator("[data-tilt-layer]");
+    for (const layer of await layers.all()) {
+      await layer.scrollIntoViewIfNeeded();
+      await layer.hover({ position: { x: 50, y: 50 } });
+      assert.ok(
+        await layer.evaluate(
+          (element) =>
+            Number.parseFloat(element.style.getPropertyValue("--tilt-y")) < 0,
+        ),
+      );
+      await this.page.mouse.move(1, 1);
+      assert.equal(
+        await layer.evaluate((element) =>
+          element.style.getPropertyValue("--tilt-y"),
+        ),
+        "",
+      );
+    }
+    const hero = layers.first();
+    await this.page.emulateMedia({ reducedMotion: "reduce" });
+    await hero.scrollIntoViewIfNeeded();
+    await hero.hover({ position: { x: 50, y: 50 } });
+    assert.equal(
+      await hero.evaluate((element) => getComputedStyle(element).transform),
+      "none",
+    );
+    assert.equal(
+      await this.page
+        .locator("html")
+        .evaluate((element) => getComputedStyle(element).scrollBehavior),
+      "auto",
+    );
+  },
+);
 Given("the resident home reference is open", async function () {
   await this.page.goto("/reference/home");
 });
@@ -125,15 +172,138 @@ Given("the listing form reference is open", async function () {
   await this.page.goto("/reference/sell");
 });
 When("I enter a giveaway and choose a synthetic photo", async function () {
-  await this.page.getByLabel("Title", {exact:true}).fill("Test lamp");
+  await this.page.getByLabel("Title", { exact: true }).fill("Test lamp");
   await this.page.getByLabel("Suggest a category").fill("Resident suggestion");
   await this.page.locator('select[name="condition"]').selectOption("Good");
   await this.page.getByLabel("Description").fill("A synthetic listing.");
-  await this.page.getByLabel("Item photos").setInputFiles("src/tests/fixtures/uploads/listing/item-photo.webp");
-  await this.page.getByRole("button",{name:"Preview listing"}).click();
+  await this.page
+    .getByLabel("Item photos")
+    .setInputFiles("src/tests/fixtures/uploads/listing/item-photo.webp");
+  await this.page.getByRole("button", { name: "Preview listing" }).click();
 });
 Then("I can preview the giveaway and return to editing", async function () {
-  await this.page.getByRole("heading",{name:"Test lamp"}).waitFor();
-  await this.page.getByRole("button",{name:"Edit draft"}).click();
-  assert.equal(await this.page.getByLabel("Title", {exact:true}).inputValue(),"Test lamp");
+  await this.page.getByRole("heading", { name: "Test lamp" }).waitFor();
+  await this.page.getByRole("button", { name: "Edit draft" }).click();
+  assert.equal(
+    await this.page.getByLabel("Title", { exact: true }).inputValue(),
+    "Test lamp",
+  );
 });
+
+Given(
+  "the marketplace reference is open for dropdown checks",
+  async function () {
+    await this.page.setViewportSize({ width: 1440, height: 900 });
+    await this.page.goto("/reference/marketplace");
+    this.pricePicker = this.page.getByLabel("Price", { exact: true });
+    assert.equal(await this.pricePicker.inputValue(), "");
+  },
+);
+
+When(
+  "I use the keyboard to inspect and change the price dropdown",
+  async function () {
+    const page = this.page;
+    const select = this.pricePicker;
+    const isEnhanced = await select.evaluate(
+      (element) => getComputedStyle(element).appearance === "base-select",
+    );
+    assert.ok(isEnhanced, "The test browser supports CSS-styled pickers.");
+    await select.hover();
+    await page.waitForFunction(() => {
+      const input = document.querySelector('select[name="price"]');
+      return (
+        input &&
+        getComputedStyle(input).backgroundColor === "rgb(240, 245, 236)"
+      );
+    });
+    await select.focus();
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() =>
+      document.querySelector('select[name="price"]')?.matches(":open"),
+    );
+    assert.match(
+      await select.evaluate(
+        (el) => getComputedStyle(el, "::picker(select)").transitionProperty,
+      ),
+      /opacity/,
+    );
+    await page.waitForFunction(() => {
+      const input = document.querySelector('select[name="price"]');
+      return input && getComputedStyle(input, "::picker(select)").opacity === "1";
+    });
+    await mkdir("reports/reference", { recursive: true });
+    await page.screenshot({
+      path: "reports/reference/dropdown-desktop.png",
+      animations: "disabled",
+    });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(
+      () => !document.querySelector('select[name="price"]')?.matches(":open"),
+    );
+    assert.equal(await select.inputValue(), "");
+    assert.ok(
+      await select.evaluate((element) => document.activeElement === element),
+    );
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() =>
+      document.querySelector('select[name="price"]')?.matches(":open"),
+    );
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await select.inputValue(), "free");
+  },
+);
+
+Then(
+  "the price filter submits and touch users can select with reduced motion",
+  async function () {
+    await this.page.getByRole("button", { name: "Apply", exact: true }).click();
+    await this.page.waitForURL(
+      (url) =>
+        url.pathname === "/reference/marketplace" &&
+        url.searchParams.get("price") === "free",
+    );
+    const touch = await browser.newContext({
+      baseURL: process.env.PIO_WEB_URL || "http://127.0.0.1:3000",
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await touch.newPage();
+      await page.goto("/reference/marketplace");
+      const select = page.getByLabel("Price", { exact: true });
+      await select.tap();
+      await page.waitForFunction(() =>
+        document.querySelector('select[name="price"]')?.matches(":open"),
+      );
+      assert.equal(
+        await select.evaluate(
+          (element) =>
+            getComputedStyle(element, "::picker(select)").transitionProperty,
+        ),
+        "none",
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.screenshot({
+        path: "reports/reference/dropdown-mobile.png",
+        animations: "disabled",
+      });
+      await page.getByRole("option", { name: "Free", exact: true }).tap();
+      assert.equal(await select.inputValue(), "free");
+      await page.emulateMedia({ forcedColors: "active" });
+      assert.equal(
+        await select.evaluate((el) => getComputedStyle(el).appearance),
+        "auto",
+      );
+    } finally {
+      await touch.close();
+    }
+  },
+);

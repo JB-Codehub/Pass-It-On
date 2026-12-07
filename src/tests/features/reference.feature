@@ -1,4 +1,10 @@
 Feature: Synthetic design references
+  @AC-UX-08-02 @AC-UX-08-04
+  Scenario: Use animated dropdowns with the keyboard and touch
+    Given the marketplace reference is open for dropdown checks
+    When I use the keyboard to inspect and change the price dropdown
+    Then the price filter submits and touch users can select with reduced motion
+
   @AC-UX-01-01 @AC-UX-01-02 @AC-UX-01-03
   Scenario: Learn about Pass It On before signing in
     Given a guest opens the Pass It On welcome page

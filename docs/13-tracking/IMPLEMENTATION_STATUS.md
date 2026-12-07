@@ -97,3 +97,7 @@ Migration 013 persists personal bookmarks. Approved residents can use the heart 
 Verification for AC-UX-12-01 through AC-UX-12-04 passed locally with lint, typecheck, build, 16 unit tests, 3 isolated PostgreSQL integration tests and 15 Cucumber scenarios with 69 steps. The last browser check covered saving, reloading the collection, opening the listing and removing the bookmark. Database checks covered repeat requests, cross-community scope, revoked memberships and withdrawn listing data.
 
 P0 progress estimate is 12 of 22 workstreams, about 55%. Each workstream counts once when its core demo flow works. Saved Items adds one workstream to the previous 11 of 22 baseline. The hosted demo is on the earlier release and production readiness has separate gates.
+
+## Shared dropdown design
+
+All existing single-select fields share an accessible trigger style. Supported browsers also render the themed CSS picker with hover transitions, a selected checkmark, keyboard focus and reduced-motion support. Other browsers keep the native option menu. Verified with keyboard, touch, high-contrast and marketplace submission checks, including the live mobile marketplace sort.

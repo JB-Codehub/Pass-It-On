@@ -89,10 +89,11 @@ body:has(.storefront) main {
   max-width: 240px;
 }
 .storeScope select {
-  background: transparent;
-  border: 0;
-  font-size: 13px;
-  padding: 4px;
+  --select-surface: transparent;
+  --select-border: transparent;
+  --select-radius: 999px;
+  --select-padding: 8px;
+  --select-font-size: 13px;
 }
 .storeFrame {
   display: grid;
@@ -319,11 +320,6 @@ body:has(.storefront) main {
   color: #516350;
   margin: 0;
 }
-.shopFilters select {
-  border-radius: 9px;
-  background: white;
-  border-color: var(--edge);
-}
 .shopEmpty {
   background: white;
   border: 1px dashed #abbca4;
@@ -341,8 +337,7 @@ body:has(.storefront) main {
   margin-block: 8px;
 }
 .shopPortal input,
-.shopPortal textarea,
-.shopPortal select {
+.shopPortal textarea {
   border-radius: 9px;
 }
 .mobileMenu,
@@ -397,7 +392,7 @@ body:has(.storefront) main {
     display: none;
   }
   .storeScope select {
-    font-size: 11px;
+    --select-font-size: 11px;
   }
   .storeTop .avatarFace {
     width: 35px;
@@ -488,10 +483,6 @@ body:has(.storefront) main {
   .shopFilters label {
     flex: 1;
     min-width: 90px;
-  }
-  .shopFilters select {
-    padding: 6px;
-    font-size: 12px;
   }
 }
 
@@ -999,13 +990,13 @@ a.communityCard:hover {
   color: #37503e;
 }
 :is(.communityEditor, .publishForm, .studioFields)
-  :is(input, select, textarea):not([type="checkbox"]):not([type="file"]) {
+  :is(input, textarea):not([type="checkbox"]):not([type="file"]) {
   background: #f7f9f5;
   border: 1px solid #dbe4d7;
   border-radius: 9px;
 }
 :is(.communityEditor, .publishForm, .studioFields)
-  :is(input, select, textarea):focus {
+  :is(input, textarea):focus {
   background: #fff;
 }
 .communityEditor {
