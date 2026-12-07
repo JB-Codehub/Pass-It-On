@@ -246,3 +246,48 @@ test("AC-UX-12 accepts a scoped desired bookmark state and rejects caller identi
   assert.ok(!commands.safeParse({ ...bookmark, userId: randomUUID() }).success);
   assert.ok(!commands.safeParse({ ...bookmark, listingId: "bad" }).success);
 });
+
+test("AC-FRM-018-02 accepts partial working drafts without relaxing publishing validation", () => {
+  const fields = {
+    title: "Partial",
+    description: "",
+    categoryId: "",
+    condition: "Good",
+    priceType: "FIXED",
+    amount: "2.",
+    availableFrom: "",
+    availableUntil: "",
+    collectBy: "",
+  };
+  const draft = {
+    operation: "save-compose-draft",
+    communityId: scope,
+    id: randomUUID(),
+    version: 0,
+    fields,
+  };
+  assert.equal(commands.safeParse(draft).success, true);
+  assert.equal(
+    commands.safeParse({ ...draft, listingId: randomUUID() }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({
+      ...draft,
+      fields: { ...fields, availableFrom: "invalid" },
+    }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({
+      ...draft,
+      media: [{ name: "x", kind: "image", url: "data:text/html;base64,abcd" }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ operation: "submit", communityId: scope, ...fields })
+      .success,
+    false,
+  );
+});

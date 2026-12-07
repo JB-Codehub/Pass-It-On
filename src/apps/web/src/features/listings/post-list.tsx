@@ -1,8 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Workspace, Send, OwnedPost } from "./portal-types";
 import { Composer } from "./composer";
 import { Icon } from "../administration/shop-shell";
+import { Feedback } from "../feedback/feedback";
+import type { WorkingDraft } from "./working-draft";
 const labels: Record<string, string> = {
   DRAFT: "Draft",
   PENDING_REVIEW: "Pending approval",
@@ -15,36 +18,41 @@ const labels: Record<string, string> = {
   SOLD: "Sold",
 };
 export function PostList({ data, send }: { data: Workspace; send: Send }) {
+  const router = useRouter();
   const [creating, setCreating] = useState(false),
     [editing, setEditing] = useState<OwnedPost | null>(null),
+    [recovered, setRecovered] = useState<WorkingDraft>(),
     [notice, setNotice] = useState(""),
+    [error, setError] = useState(""),
     [filter, setFilter] = useState(""),
     [busy, setBusy] = useState(false);
   const posts = data.mine ?? [];
-  if (creating || editing)
+  const drafts = data.composeDrafts ?? [];
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  function closeComposer() {
+    setCreating(false);
+    setEditing(null);
+    setRecovered(undefined);
+    router.refresh();
+  }
+  if (creating || editing || recovered)
     return (
-      <>
-        <button
-          className="backLink"
-          onClick={() => {
-            setCreating(false);
-            setEditing(null);
-          }}
-        >
-          Back to my posts
-        </button>
-        <Composer
-          data={data}
-          send={send}
-          existing={editing ?? undefined}
-          done={(message) => {
-            setNotice(message);
-            setFilter("");
-            setCreating(false);
-            setEditing(null);
-          }}
-        />
-      </>
+      <Composer
+        data={data}
+        send={send}
+        existing={editing ?? undefined}
+        recovered={recovered}
+        back={closeComposer}
+        done={(message) => {
+          setNotice(message);
+          setFilter("");
+          closeComposer();
+        }}
+      />
     );
   return (
     <section className="postList">
@@ -59,8 +67,10 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
       <div className="scrollChips categoryStrip">
         {[
           "",
-          ...Object.keys(labels).filter((s) =>
-            posts.some((p) => p.status === s),
+          ...Object.keys(labels).filter(
+            (s) =>
+              posts.some((p) => p.status === s) ||
+              (s === "DRAFT" && drafts.length > 0),
           ),
         ].map((s) => (
           <button
@@ -72,14 +82,100 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
           </button>
         ))}
       </div>
-      <p role="status">{notice}</p>
-      {!posts.length && (
+      {notice && (
+        <div className="postToast">
+          <span aria-hidden="true">✓</span>
+          <span role="status">{notice}</span>
+          <button
+            type="button"
+            aria-label="Dismiss confirmation"
+            onClick={() => setNotice("")}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      <Feedback>{error}</Feedback>
+      {!posts.length && !drafts.length && (
         <p className="shopEmpty">
           {data.canPost
             ? "Your drafts and submitted posts will appear here."
             : "An approved resident membership is required to post."}
         </p>
       )}
+      {(!filter || filter === "DRAFT") &&
+        drafts.map((draft) => (
+          <div key={draft.id} className="demoRow">
+            <Icon name="box" />
+            <div>
+              <strong>{draft.title?.trim() || "Untitled draft"}</strong>
+              <small>Saved automatically</small>
+            </div>
+            <span className="statusPill">Draft</span>
+            <button
+              type="button"
+              className="outlineAction"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError("");
+                try {
+                  const response = await fetch(
+                    "/api/v1/workspace?mode=compose-draft&draft=" + draft.id,
+                    { cache: "no-store" },
+                  );
+                  if (!response.ok) throw Error();
+                  const saved: WorkingDraft = await response.json();
+                  const original = posts.find(
+                    (post) =>
+                      post.id === saved.listing_id &&
+                      post.version === saved.listing_version &&
+                      !post.reserved &&
+                      ["DRAFT", "PUBLISHED"].includes(post.status),
+                  );
+                  if (saved.listing_id && !original) {
+                    setError(
+                      "The original post has changed. Open its latest version from My posts.",
+                    );
+                    return;
+                  }
+                  setEditing(original ?? null);
+                  setRecovered(saved);
+                } catch {
+                  setError("Couldn’t open this draft. Try again.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Continue draft
+            </button>
+            <button
+              type="button"
+              className="outlineAction"
+              disabled={busy}
+              onClick={async () => {
+                if (!window.confirm("Archive this draft?")) return;
+                setBusy(true);
+                try {
+                  if (
+                    await send({
+                      operation: "archive-compose-draft",
+                      communityId: data.scope,
+                      id: draft.id,
+                      version: draft.version,
+                    })
+                  )
+                    setNotice("Draft archived.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Archive draft
+            </button>
+          </div>
+        ))}
       {posts
         .filter((p) => !filter || p.status === filter)
         .map((p) => (

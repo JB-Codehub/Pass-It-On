@@ -101,3 +101,7 @@ P0 progress estimate is 12 of 22 workstreams, about 55%. Each workstream counts 
 ## Shared dropdown design
 
 All existing single-select fields share an accessible trigger style. Supported browsers also render the themed CSS picker with hover transitions, a selected checkmark, keyboard focus and reduced-motion support. Other browsers keep the native option menu. Verified with keyboard, touch, high-contrast and marketplace submission checks, including the live mobile marketplace sort.
+
+## Post & Sell refinements
+
+Migration 014 adds private working drafts, including partial fields, recoverable media, version checks, and atomic closure when the listing is saved or submitted. My posts shows working drafts. The composer offers a shared availability calendar with disabled past dates and times, hidden horizontal scrollbar tracks, inline category matching, and footer submission with a confirmation toast. These changes refine the existing listing workstream.

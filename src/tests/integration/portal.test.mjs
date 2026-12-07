@@ -1110,6 +1110,81 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         ops.execute(seller.cookie, seller.csrf, randomUUID(), avatar),
         (e) => e.status === 409,
       );
+      const workingId = randomUUID();
+      const partial = {
+        operation: "save-compose-draft",
+        id: workingId,
+        version: 0,
+        fields: {
+          title: "Autosave fixture",
+          description: "",
+          categoryId: "",
+          condition: "Good",
+          priceType: "FREE",
+          amount: "",
+          availableFrom: "",
+          availableUntil: "",
+          collectBy: "",
+        },
+        media: [
+          {
+            kind: "image",
+            name: "fixture.webp",
+            url: "data:image/webp;base64," + photo,
+          },
+        ],
+      };
+      assert.equal((await execute(seller, partial)).version, 1);
+      await assert.rejects(
+        ops.composeDraft(buyer.cookie, workingId),
+        (e) => e.status === 404,
+      );
+      await assert.rejects(
+        ops.composeDraft(outsider.cookie, workingId),
+        (e) => e.status === 404,
+      );
+      await assert.rejects(execute(seller, partial), (e) => e.status === 409);
+      const updated = await execute(seller, {
+        ...partial,
+        version: 1,
+        media: undefined,
+        fields: { ...partial.fields, description: "Continued later." },
+      });
+      assert.equal(updated.version, 2);
+      assert.equal(
+        (await ops.composeDraft(seller.cookie, workingId)).media[0].name,
+        "fixture.webp",
+      );
+      const promotion = {
+        ...command,
+        title: "Promoted autosave",
+        workingDraft: { id: workingId, version: 2 },
+      };
+      await assert.rejects(
+        execute(seller, {
+          ...promotion,
+          media: [{ kind: "image", data: "ZmFrZQ==" }],
+        }),
+        (e) => e.status === 400,
+      );
+      assert.equal(
+        (await ops.composeDraft(seller.cookie, workingId)).version,
+        2,
+      );
+      await execute(seller, promotion);
+      await assert.rejects(
+        ops.composeDraft(seller.cookie, workingId),
+        (e) => e.status === 404,
+      );
+      assert.equal(
+        (
+          await db.query(
+            "SELECT FROM listings WHERE community_id=$1 AND title='Promoted autosave'",
+            [area.id],
+          )
+        ).rowCount,
+        1,
+      );
       await db.query(
         "UPDATE community_memberships SET status='SUSPENDED' WHERE user_id=$1",
         [seller.user],

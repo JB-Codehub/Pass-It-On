@@ -132,8 +132,11 @@ export class OperationsController {
     @Query("mode") mode: string,
     @Query("community") community?: string,
     @Query("case") caseId?: string,
+    @Query("draft") draftId?: string,
   ) {
     if (mode === "deals") return this.operations.disputes(cookie, caseId);
+    if (mode === "compose-draft")
+      return this.operations.composeDraft(cookie, draftId);
     return this.operations.view(cookie, mode, community);
   }
   @Post("workspace")

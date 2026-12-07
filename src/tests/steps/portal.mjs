@@ -63,11 +63,12 @@ Given(
 When(
   "the seller adds a category and can select it immediately",
   async function () {
-    await this.seller.getByRole("button", { name: "Post & Sell" }).click();
-    await this.seller.getByRole("button", { name: "Add post" }).click();
-    await this.seller
-      .getByRole("button", { name: "Add category", exact: true })
-      .click();
+    assert.equal(
+      await this.seller
+        .getByRole("button", { name: "Add category", exact: true })
+        .count(),
+      0,
+    );
     await this.seller.getByLabel("Find category").fill("Household exchanges");
     await this.seller
       .getByRole("button", { name: "Add category", exact: true })
@@ -75,6 +76,10 @@ When(
     await this.seller
       .getByRole("button", { name: "Household exchanges", pressed: true })
       .waitFor();
+    assert.equal(
+      await this.seller.getByText("Category added.", { exact: true }).count(),
+      0,
+    );
   },
 );
 When(
@@ -866,3 +871,77 @@ Then("the neighbour can save, reopen and remove a listing", async function () {
   await page.goto("/marketplace");
   await listing.click();
 });
+
+When(
+  "the seller recovers a partial autosave and selects future availability",
+  async function () {
+    const page = this.seller;
+    await page.getByRole("button", { name: "Post & Sell" }).click();
+    await page.getByRole("button", { name: "Add post" }).click();
+    await page.getByLabel("Item title").fill("Partial fixture");
+    await page
+      .getByText("Draft saved automatically", { exact: true })
+      .waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "Post & Sell" }).click();
+    await page
+      .locator(".demoRow")
+      .filter({ hasText: "Partial fixture" })
+      .getByRole("button", { name: "Continue draft" })
+      .click();
+    assert.equal(
+      await page.getByLabel("Item title").inputValue(),
+      "Partial fixture",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    const from = page.getByRole("button", { name: /Available from/ });
+    const until = page.getByRole("button", { name: /Available until/ });
+    const [a, b] = await Promise.all([from.boundingBox(), until.boundingBox()]);
+    assert.equal(a.y, b.y);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    assert.equal(
+      await page
+        .locator(".postStudio .scrollChips")
+        .first()
+        .evaluate((el) => getComputedStyle(el).scrollbarWidth),
+      "none",
+    );
+    await from.click();
+    const calendar = page.getByRole("dialog", {
+      name: "Choose an availability range",
+    });
+    assert.equal(
+      await calendar
+        .getByRole("button", { name: "Previous month" })
+        .isDisabled(),
+      true,
+    );
+    const today = calendar.locator('[aria-current="date"]');
+    await today.click();
+    assert.equal(
+      await calendar
+        .locator("option")
+        .filter({ hasText: /^00:00$/ })
+        .first()
+        .isDisabled(),
+      true,
+    );
+    const nextMonth = calendar.getByRole("button", { name: "Next month" });
+    await nextMonth.click();
+    await calendar.locator(".calendarDays button").first().click();
+    await mkdir("reports/portal", { recursive: true });
+    await page.screenshot({
+      path: "reports/portal/post-availability-range-mobile.png",
+      animations: "disabled",
+    });
+    await calendar.getByRole("button", { name: "Apply dates" }).click();
+    assert.doesNotMatch(await from.innerText(), /Select date and time/);
+    await until.click();
+    await calendar.getByRole("button", { name: "Clear range" }).click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+  },
+);

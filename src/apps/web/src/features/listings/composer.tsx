@@ -1,65 +1,74 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AvailabilityRange, localInstant } from "./availability";
+import { Feedback } from "../feedback/feedback";
+import {
+  useWorkingDraft,
+  type ListingFields,
+  type WorkingDraft,
+} from "./working-draft";
 import { useForm, useWatch } from "react-hook-form";
 import Image from "next/image";
 import { UploadZone, type Upload } from "./portal-media";
 import { priceRange } from "./pickup";
 import { Icon } from "../administration/shop-shell";
 import type { Workspace, Send, OwnedPost } from "./portal-types";
-type Fields = {
-  title: string;
-  description: string;
-  condition: string;
-  categoryId: string;
-  priceType: string;
-  amount: string;
-  availableFrom: string;
-  availableUntil: string;
-  collectBy: string;
-};
 export function Composer({
   data,
   send,
   done,
   existing,
+  recovered,
+  back,
 }: {
   data: Workspace;
   send: Send;
   done: (message: string) => void;
   existing?: OwnedPost;
+  recovered?: WorkingDraft;
+  back: () => void;
 }) {
-  const [files, setFiles] = useState<Upload[]>([]),
-    [notice, setNotice] = useState(""),
+  const form = useRef<HTMLFormElement>(null);
+  const [files, setFiles] = useState<Upload[]>(() => recovered?.media ?? []),
+    [error, setError] = useState(""),
     [category, setCategory] = useState(""),
-    [searching, setSearching] = useState(false),
-    [requesting, setRequesting] = useState(false);
+    [requesting, setRequesting] = useState(false),
+    [saving, setSaving] = useState(false);
+  const [initial] = useState<ListingFields>(
+    () =>
+      recovered?.fields ?? {
+        title: existing?.title ?? "",
+        description: existing?.description ?? "",
+        categoryId: existing?.category_id ?? "",
+        condition: existing?.condition ?? "Good",
+        priceType: existing?.price_type ?? "FREE",
+        amount: existing?.price_amount ?? "",
+        availableFrom: localTime(existing?.available_from),
+        availableUntil: localTime(existing?.available_until),
+        collectBy: localTime(existing?.collect_by),
+      },
+  );
   const {
     register,
     handleSubmit,
     control,
+    getValues,
     setValue,
     formState: { isSubmitting },
-  } = useForm<Fields>({
-    defaultValues: existing
-      ? {
-          title: existing.title,
-          description: existing.description,
-          categoryId: existing.category_id,
-          condition: existing.condition,
-          priceType: existing.price_type,
-          amount: existing.price_amount,
-          availableFrom: localTime(existing.available_from),
-          availableUntil: localTime(existing.available_until),
-          collectBy: localTime(existing.collect_by),
-        }
-      : { priceType: "FREE", condition: "Good", categoryId: "" },
-  });
-  const mode = useWatch({ control, name: "priceType" });
-  const amount = useWatch({ control, name: "amount" });
+  } = useForm<ListingFields>({ defaultValues: initial });
+  const fields = { ...initial, ...useWatch({ control }) };
+  const { status, flush } = useWorkingDraft(
+    existing,
+    recovered,
+    initial,
+    fields,
+    files,
+    data.scope,
+    send,
+  );
+  const { priceType: mode, amount, categoryId: selected, condition } = fields;
   const negotiation =
     mode === "NEGOTIABLE" && Number(amount) > 0 ? priceRange(amount) : null;
-  const selected = useWatch({ control, name: "categoryId" }),
-    condition = useWatch({ control, name: "condition" });
   const [addedCategory, setAddedCategory] = useState<{
     id: string;
     name: string;
@@ -72,6 +81,91 @@ export function Composer({
   const matches = allCategories.filter((c) =>
     c.name.toLowerCase().includes(category.trim().toLowerCase()),
   );
+  const busy = saving || isSubmitting;
+  const hasCover = files.length
+    ? files[0].kind === "image"
+    : !!existing?.media.length;
+  function rangeError({
+    availableFrom,
+    availableUntil,
+    collectBy,
+  }: ListingFields) {
+    if (
+      !!availableFrom !== !!availableUntil ||
+      (availableFrom && availableFrom >= availableUntil) ||
+      (availableUntil && collectBy && availableUntil > collectBy)
+    )
+      return "Choose a complete availability range that ends by the collection deadline.";
+    if (
+      (availableFrom &&
+        availableFrom !== localTime(existing?.available_from) &&
+        availableFrom < localInstant(new Date())) ||
+      (collectBy &&
+        collectBy !== localTime(existing?.collect_by) &&
+        collectBy < localInstant(new Date()))
+    )
+      return "Choose availability and collection times in the future.";
+    return "";
+  }
+  async function finish(values: ListingFields, draft: boolean) {
+    const { availableFrom, availableUntil, collectBy, ...listing } = values;
+    const problem = !values.categoryId
+      ? "Choose an approved category."
+      : !hasCover
+        ? "Choose a cover image."
+        : rangeError(values);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    const workingDraft = await flush(values);
+    if (workingDraft === null) return;
+    const toInstant = (value: string) =>
+      value ? new Date(value).toISOString() : undefined;
+    const result = await send({
+      ...(existing
+        ? {
+            operation: "edit-listing",
+            id: existing.id,
+            version: existing.version,
+          }
+        : { operation: "submit" }),
+      draft,
+      workingDraft,
+      communityId: data.scope,
+      ...listing,
+      availableFrom: toInstant(availableFrom),
+      availableUntil: toInstant(availableUntil),
+      collectBy: toInstant(collectBy),
+      amount: values.priceType === "FREE" ? "0" : values.amount,
+      media: files.length
+        ? files.map((f) => ({ kind: f.kind, data: f.url.split(",")[1] }))
+        : undefined,
+    });
+    if (result) done(draft ? "Draft saved." : "Post submitted.");
+  }
+  async function leave(manualSave: boolean) {
+    setSaving(true);
+    try {
+      const values = getValues();
+      if (
+        manualSave &&
+        form.current?.checkValidity() &&
+        values.categoryId &&
+        hasCover &&
+        !rangeError(values)
+      ) {
+        await finish(values, true);
+        return;
+      }
+      const draft = await flush(values);
+      if (draft === null) return;
+      if (manualSave && draft) done("Draft saved.");
+      else back();
+    } finally {
+      setSaving(false);
+    }
+  }
   if (!data.canPost)
     return (
       <section>
@@ -84,90 +178,33 @@ export function Composer({
     );
   return (
     <>
+      <button
+        type="button"
+        className="backLink composerBack"
+        disabled={busy}
+        onClick={() => void leave(false)}
+      >
+        <span aria-hidden="true">←</span> Back to my posts
+      </button>
       <div className="demoHeading">
-        <h1>{existing ? "Edit post" : "Add post"}</h1>{" "}
-        <div className="formActions">
-          {existing?.status !== "PUBLISHED" && (
-            <button
-              form="compose-listing"
-              className="outlineAction"
-              disabled={isSubmitting}
-              value="draft"
-            >
-              Save draft
-            </button>
-          )}
-          <button form="compose-listing" disabled={isSubmitting}>
-            {existing?.status === "PUBLISHED"
-              ? "Save changes for review"
-              : "Submit post"}
-          </button>
-        </div>
+        <h1>
+          {existing ? "Edit post" : recovered ? "Continue draft" : "Add post"}
+        </h1>
+        <p className="draftIndicator" role="status">
+          {status === "saving"
+            ? "Saving draft…"
+            : status === "saved"
+              ? "Draft saved automatically"
+              : status === "failed"
+                ? "Draft save failed. Use Save draft to retry."
+                : "Changes save as a draft."}
+        </p>
       </div>
       <form
+        ref={form}
         className="postStudio"
         id="compose-listing"
-        onSubmit={(e) =>
-          handleSubmit(async (values) => {
-            const draft =
-              (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                "value",
-              ) === "draft";
-            if (!selected) {
-              setNotice("Choose an approved category.");
-              return;
-            }
-            if (
-              files.length ? files[0].kind !== "image" : !existing?.media.length
-            ) {
-              setNotice("Choose a cover image first.");
-              return;
-            }
-            const { availableFrom, availableUntil, collectBy, ...listing } =
-              values;
-            if (
-              !!availableFrom !== !!availableUntil ||
-              (availableFrom && availableFrom >= availableUntil) ||
-              (availableUntil && collectBy && availableUntil > collectBy)
-            ) {
-              setNotice(
-                "Enter a complete availability window that ends by the collection deadline.",
-              );
-              return;
-            }
-            const toInstant = (value: string) =>
-              value ? new Date(value).toISOString() : undefined;
-            const result = await send({
-              ...(existing
-                ? {
-                    operation: "edit-listing",
-                    id: existing.id,
-                    version: existing.version,
-                  }
-                : { operation: "submit" }),
-              draft,
-              communityId: data.scope,
-              ...listing,
-              availableFrom: toInstant(availableFrom),
-              availableUntil: toInstant(availableUntil),
-              collectBy: toInstant(collectBy),
-              amount: mode === "FREE" ? "0" : values.amount,
-              media: files.length
-                ? files.map((f) => ({
-                    kind: f.kind,
-                    data: f.url.split(",")[1],
-                  }))
-                : undefined,
-            });
-            if (result) {
-              done(
-                draft
-                  ? "Draft saved."
-                  : "Post submitted. Check its status below.",
-              );
-            }
-          })(e)
-        }
+        onSubmit={handleSubmit((values) => finish(values, false))}
       >
         <section className="studioMedia">
           <h2>Photos & video</h2>
@@ -245,56 +282,38 @@ export function Composer({
           </label>
           <fieldset>
             <legend>Category</legend>
-            <div className="inlineCategorySearch">
-              <button
-                className="outlineAction"
-                type="button"
-                aria-label="Search categories"
-                aria-expanded={searching}
-                onClick={() => setSearching(!searching)}
-              >
-                <Icon name="search" />
-              </button>
-              {searching && (
-                <input
-                  aria-label="Find category"
-                  autoFocus
-                  value={category}
-                  maxLength={80}
-                  onChange={(e) => setCategory(e.target.value)}
-                />
-              )}
-              {(!searching ||
-                !category.trim() ||
-                !matches.some(
-                  (c) => c.name.toLowerCase() === category.trim().toLowerCase(),
-                )) && (
+            <div className="inlineCategorySearch composerCategorySearch">
+              <Icon name="search" />
+              <input
+                aria-label="Find category"
+                placeholder="Search categories"
+                value={category}
+                maxLength={80}
+                onChange={(e) => setCategory(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+              />
+              {!!category.trim() && matches.length === 0 && (
                 <button
                   className="outlineAction"
                   type="button"
                   aria-label="Add category"
-                  disabled={requesting}
+                  title={"Add " + category.trim()}
+                  disabled={requesting || busy}
                   onClick={async () => {
-                    if (!searching || !category.trim()) {
-                      setSearching(true);
-                      return;
-                    }
                     setRequesting(true);
                     try {
+                      const name = category.trim();
                       const result = await send({
                         operation: "suggest",
                         communityId: data.scope,
-                        name: category.trim(),
+                        name,
                       });
                       if (result) {
-                        setAddedCategory({
-                          id: result.id,
-                          name: category.trim(),
-                        });
+                        setAddedCategory({ id: result.id, name });
                         setValue("categoryId", result.id);
-                        setNotice("Category added.");
                         setCategory("");
-                        setSearching(false);
                       }
                     } finally {
                       setRequesting(false);
@@ -372,24 +391,58 @@ export function Composer({
           <fieldset>
             <legend>Seller availability</legend>
             <p>Choose a window for inspection or pickup in your local time.</p>
-            <div className="availabilityFields">
-              <label>
-                Available from
-                <input type="datetime-local" {...register("availableFrom")} />
-              </label>
-              <label>
-                Available until
-                <input type="datetime-local" {...register("availableUntil")} />
-              </label>
-            </div>
+            <AvailabilityRange
+              from={fields.availableFrom}
+              until={fields.availableUntil}
+              change={(from, until) => {
+                setValue("availableFrom", from);
+                setValue("availableUntil", until);
+              }}
+            />
             <label>
               Collect by (optional)
-              <input type="datetime-local" {...register("collectBy")} />
+              <input
+                type="datetime-local"
+                min={fields.availableUntil || undefined}
+                {...register("collectBy")}
+                onFocus={(event) => {
+                  if (
+                    event.currentTarget.value !==
+                      localTime(existing?.collect_by) ||
+                    !existing?.collect_by
+                  )
+                    event.currentTarget.min =
+                      [fields.availableUntil, localInstant(new Date())]
+                        .sort()
+                        .at(-1) ?? "";
+                }}
+              />
             </label>
           </fieldset>
         </div>
+        <div className="studioSubmit">
+          <Feedback>{error}</Feedback>
+          <div className="formActions">
+            {existing?.status !== "PUBLISHED" && (
+              <button
+                type="button"
+                className="outlineAction"
+                disabled={busy}
+                onClick={() => void leave(true)}
+              >
+                Save draft
+              </button>
+            )}
+            <button type="submit" disabled={busy}>
+              {isSubmitting
+                ? "Submitting…"
+                : existing?.status === "PUBLISHED"
+                  ? "Save changes for review"
+                  : "Submit post"}
+            </button>
+          </div>
+        </div>
       </form>
-      <p role="status">{notice}</p>
     </>
   );
 }

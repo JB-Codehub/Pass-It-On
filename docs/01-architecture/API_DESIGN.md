@@ -52,3 +52,7 @@ GET /workspace?mode=deals returns the scoped staff queue. The optional case para
 ## Saved items
 
 GET /favorites?page=1 returns up to 24 active bookmarks from the approved resident's session community and a hasNext flag. Each row has listing_id, saved_at and item. item is null when the listing is no longer eligible in that community. POST /workspace with operation=set-saved-item requires communityId, listingId and a boolean saved, plus the standard session, CSRF, origin and idempotency checks. Removal can address an unavailable bookmark without reading its listing details.
+
+## Post composer working drafts
+
+GET /workspace?mode=compose-draft&draft=<id> returns the owner's active working draft and selected media. POST /workspace accepts save-compose-draft with the draft ID, current version, partial fields and optional replacement media. Version 0 creates the first snapshot and repeated successful writes advance the version. The approved resident and community come from the active session. Publication uses the existing submit or edit-listing command with an optional versioned workingDraft reference. The draft closes in the same transaction that submits the listing. A rollback keeps the working draft.

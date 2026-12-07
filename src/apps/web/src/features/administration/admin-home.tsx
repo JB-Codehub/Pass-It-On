@@ -97,7 +97,11 @@ export default function AdminHome({
         const result = await response.json();
         setError("");
         retry.current.signature = "";
-        if (body.operation !== "set-saved-item") router.refresh();
+        if (
+          body.operation !== "set-saved-item" &&
+          body.operation !== "save-compose-draft"
+        )
+          router.refresh();
         return result;
       } catch {
         setError("Connection unavailable. Try again.");

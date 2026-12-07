@@ -11,6 +11,11 @@ import {
 } from "./invitation-share";
 import { isCoordination } from "../listings/coordination.schema";
 import { activeHold } from "../listings/handover";
+import {
+  saveComposeDraft,
+  archiveComposeDraft,
+  composeDraftDetails,
+} from "../listings/compose-drafts";
 import { savedItems, setSavedItem } from "../listings/saved-items";
 import { disputeQueue, reviewDispute } from "../listings/deal-exceptions";
 import { browse, catalog } from "../listings/catalog";
@@ -231,8 +236,27 @@ export class OperationsService {
                 )
               ).rows
             : [],
+        composeDrafts: admin
+          ? []
+          : (
+              await db.query(
+                `SELECT id,version,listing_id,listing_version,fields->>'title' AS title,updated_at
+           FROM listing_compose_drafts WHERE owner_id=$1 AND community_id=$2 AND archived_at IS NULL
+           ORDER BY updated_at DESC,id`,
+                [a.id, scope],
+              )
+            ).rows,
         ...(await communityData(db, scope, admin)),
       };
+    });
+  }
+  async composeDraft(cookie: string, id?: string) {
+    if (!z.uuid().safeParse(id).success)
+      throw new BadRequestException("Invalid draft reference.");
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      if (!actor.resident || !id) throw deny();
+      return composeDraftDetails(db, actor.id, actor.resident, id);
     });
   }
   async catalog(cookie: string, query: unknown) {
@@ -304,6 +328,8 @@ export class OperationsService {
           cmd.operation === "notification-settings" ||
           cmd.operation === "suggest" ||
           cmd.operation === "submit" ||
+          cmd.operation === "save-compose-draft" ||
+          cmd.operation === "archive-compose-draft" ||
           cmd.operation === "edit-listing" ||
           cmd.operation === "submit-draft" ||
           cmd.operation === "retire-post";
@@ -362,6 +388,9 @@ export class OperationsService {
       );
       const result = {
         id,
+        ...(cmd.operation === "save-compose-draft"
+          ? { version: cmd.version + 1 }
+          : {}),
         ...(cmd.operation === "invite-admin"
           ? {
               invitationIssued: !!(
@@ -399,6 +428,16 @@ export class OperationsService {
       return id;
     }
     switch (cmd.operation) {
+      case "save-compose-draft":
+        return saveComposeDraft(db, a.id, cmd);
+      case "archive-compose-draft":
+        return archiveComposeDraft(
+          db,
+          a.id,
+          cmd.communityId,
+          cmd.id,
+          cmd.version,
+        );
       case "set-saved-item":
         return setSavedItem(db, a.id, cmd);
       case "review-handover-dispute":
@@ -603,6 +642,18 @@ export class OperationsService {
       }
       case "edit-listing":
       case "submit": {
+        if (cmd.workingDraft) {
+          await archiveComposeDraft(
+            db,
+            a.id,
+            cmd.communityId,
+            cmd.workingDraft.id,
+            cmd.workingDraft.version,
+            cmd.operation === "edit-listing"
+              ? { id: cmd.id, version: cmd.version }
+              : null,
+          );
+        }
         const cat = await db.query(
           "SELECT id FROM categories WHERE id=$1 AND community_id=$2 AND status='ACTIVE' FOR SHARE",
           [cmd.categoryId, cmd.communityId],

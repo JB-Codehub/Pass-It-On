@@ -43,6 +43,14 @@ export type OwnedPost = Omit<Product, "category"> & {
   moderation_reason?: string | null;
 };
 export interface Workspace {
+  composeDrafts?: {
+    id: string;
+    version: number;
+    listing_id: string | null;
+    listing_version: number | null;
+    title: string;
+    updated_at: string;
+  }[];
   details?: CommunitySettings;
   stats?: {
     residents: number;
@@ -114,4 +122,6 @@ export interface Workspace {
 }
 export type Send = (
   body: Record<string, unknown>,
-) => Promise<{ id: string; invitationIssued?: boolean } | undefined>;
+) => Promise<
+  { id: string; version?: number; invitationIssued?: boolean } | undefined
+>;

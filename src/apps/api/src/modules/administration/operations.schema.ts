@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { coordination } from "../listings/coordination.schema";
+import { composeSave } from "../listings/compose-drafts";
 const text = (max: number) => z.string().trim().min(1).max(max);
 const scope = z.object({ communityId: z.uuid() });
 const versioned = scope.extend({
@@ -21,6 +22,9 @@ const communityFields = {
     .optional(),
 };
 const postFields = {
+  workingDraft: z
+    .strictObject({ id: z.uuid(), version: z.number().int().positive() })
+    .optional(),
   draft: z.boolean().optional(),
   availableFrom: z.iso.datetime().optional(),
   availableUntil: z.iso.datetime().optional(),
@@ -45,6 +49,10 @@ const postFields = {
 };
 export const commands = z
   .discriminatedUnion("operation", [
+    composeSave,
+    versioned
+      .extend({ operation: z.literal("archive-compose-draft") })
+      .strict(),
     scope
       .extend({
         operation: z.literal("set-saved-item"),
@@ -193,6 +201,14 @@ export const commands = z
       .strict(),
     versioned.extend({ operation: z.literal("publish") }).strict(),
   ])
+  .refine(
+    (v) =>
+      v.operation !== "save-compose-draft" ||
+      (!!v.listingId === !!v.listingVersion &&
+        (!v.media ||
+          v.media.reduce((size, file) => size + file.url.length, 0) <=
+            16000000)),
+  )
   .refine(
     (v) =>
       v.operation !== "offer" ||
