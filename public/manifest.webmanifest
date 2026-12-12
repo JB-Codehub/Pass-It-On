@@ -2,6 +2,7 @@
   "name": "Pass It On",
   "short_name": "Pass It On",
   "description": "Good things, another chapter",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

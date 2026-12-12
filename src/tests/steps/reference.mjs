@@ -37,6 +37,44 @@ Given("a guest opens the Pass It On welcome page", async function () {
     .getByRole("heading", { name: /Good things come around/ })
     .waitFor();
 });
+Then(
+  "Chromium can install the same Pass It On app from welcome and sign-in",
+  async function () {
+    const cdp = await this.context.newCDPSession(this.page);
+    for (const path of ["/", "/login"]) {
+      const response = await this.page.goto(path);
+      assert.equal(response.status(), 200);
+      assert.deepEqual(
+        await this.page.locator('link[rel="manifest"]').evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href")),
+        ),
+        ["/manifest.webmanifest"],
+      );
+      const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+      assert.deepEqual(installabilityErrors, [], path);
+    }
+    const response = await this.page.request.get("/manifest.webmanifest");
+    assert.equal(response.status(), 200);
+    const manifest = await response.json();
+    assert.equal(manifest.id, "/");
+    assert.equal(manifest.start_url, "/");
+    assert.equal(manifest.scope, "/");
+    assert.equal(manifest.display, "standalone");
+    for (const size of [192, 512]) {
+      const icon = manifest.icons.find((item) =>
+        item.purpose === "any" && item.sizes === size + "x" + size,
+      );
+      assert.ok(icon);
+      assert.deepEqual(await this.page.evaluate(async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      }, icon.src), [size, size]);
+    }
+    await cdp.detach();
+  },
+);
 When("the guest follows the invitation instructions", async function () {
   await this.page
     .locator("#discover")

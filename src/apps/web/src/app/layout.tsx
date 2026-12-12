@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Fraunces, Manrope } from "next/font/google";
 import "./globals.css";
 import "./portal.css";
@@ -32,7 +32,11 @@ export const metadata: Metadata = {
     "A private residential community marketplace for Dubai and UAE residents. Buy, sell, share, discover local offers and arrange trusted neighbourhood services.",
   robots: { index: false, follow: false },
   referrer: "no-referrer" as const,
+  manifest: "/manifest.webmanifest",
+  icons: { apple: "/apple-touch-icon.png" },
 };
+
+export const viewport: Viewport = { themeColor: "#1E4620" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,4 +1,9 @@
 Feature: Synthetic design references
+  @AC-PWA-001
+  Scenario: Discover the installable Pass It On app
+    Given a guest opens the Pass It On welcome page
+    Then Chromium can install the same Pass It On app from welcome and sign-in
+
   @AC-UX-08-02 @AC-UX-08-04
   Scenario: Use animated dropdowns with the keyboard and touch
     Given the marketplace reference is open for dropdown checks

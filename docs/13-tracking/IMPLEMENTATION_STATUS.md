@@ -117,3 +117,7 @@ The HD artwork refresh adds a branded neighbour-to-neighbour handover and a pre-
 The Vercel demo API and web projects were released on December 7, 2026. Migrations 012 through 014 ran on the dedicated demo database. HTTPS browser checks verified that the Super Admin reaches platform administration, the Community Admin reaches only the synthetic community, and the tenant reaches the marketplace and is denied admin access.
 
 The welcome photo refresh replaces the Chapter 5 courtyard, all four offers, and all six Practical Help illustrations. Sign-in uses a bin-free edit of the original courtyard with a smaller Pass It On mark printed on the handover box. The artwork fills the desktop panel and uses a shorter crop on mobile.
+
+## PWA installation
+
+The root layout now links the existing manifest and Apple touch icon. Chromium discovers the same installable app on welcome and sign-in, and the installed app launches at the welcome page in standalone mode. AC-PWA-001 covers the manifest and icon checks. Offline support is tracked in UX-76.
