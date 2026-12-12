@@ -125,6 +125,10 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       const { csrf: platformCsrf } = await new StaffPasskeys(registration).info(
         platformCookie,
       );
+      assert.equal(
+        (await ops.view(platformCookie, "admin", other.id)).scope,
+        other.id,
+      );
       await db.query(
         "INSERT INTO user_role_assignments(user_id,community_id,role_code) SELECT id,$1,'COMMUNITY_ADMIN' FROM users WHERE login_name='test.owner'",
         [area.id],
@@ -1184,6 +1188,101 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
           )
         ).rowCount,
         1,
+      );
+      await db.query(
+        "UPDATE communities SET post_approval='MANUAL' WHERE id=$1",
+        [area.id],
+      );
+      const global = await execute(seller, {
+        ...command,
+        title: "Global test lamp",
+        globalMarketplace: true,
+      });
+      const otherQuery = {
+        community: other.id,
+        audience: "global",
+        q: "Global test lamp",
+      };
+      const {
+        rows: [globalMedia],
+      } = await db.query(
+        "SELECT id FROM listing_media WHERE listing_id=$1 AND position=0",
+        [global.id],
+      );
+      assert.equal((await ops.catalog(outsider.cookie, otherQuery)).total, 0);
+      await assert.rejects(
+        ops.media(outsider.cookie, globalMedia.id),
+        (e) => e.status === 403,
+      );
+      await execute(staff, {
+        operation: "publish",
+        communityId: area.id,
+        id: global.id,
+        version: 1,
+      });
+      assert.equal(
+        (
+          await ops.catalog(outsider.cookie, {
+            ...otherQuery,
+            audience: "community",
+          })
+        ).total,
+        0,
+      );
+      assert.equal(
+        (await ops.catalog(outsider.cookie, otherQuery)).items[0]
+          .cross_community,
+        true,
+      );
+      assert.equal(
+        (await ops.media(outsider.cookie, globalMedia.id)).content_type,
+        "image/webp",
+      );
+      await assert.rejects(
+        execute(outsider, {
+          operation: "start-chat",
+          communityId: other.id,
+          listingId: global.id,
+        }),
+        (e) => e.status === 403 || e.status === 404 || e.status === 409,
+      );
+      await execute(seller, {
+        ...command,
+        operation: "edit-listing",
+        id: global.id,
+        version: 1,
+        title: "Global test lamp",
+        globalMarketplace: false,
+        media: undefined,
+      });
+      await execute(staff, {
+        operation: "publish",
+        communityId: area.id,
+        id: global.id,
+        version: 2,
+      });
+      assert.equal((await ops.catalog(outsider.cookie, otherQuery)).total, 0);
+
+      const token = randomBytes(16).toString("base64url");
+      const invite = {
+        operation: "invite-admin",
+        name: "Scoped test delegate",
+        phone: "+12025550196",
+        tokenHash: digest(token),
+      };
+      await assert.rejects(
+        execute(outsider, { ...invite, communityId: area.id }),
+        (e) => e.status === 403,
+      );
+      await execute(outsider, { ...invite, communityId: other.id });
+      assert.equal((await registration.inspect(token)).staff, true);
+      await db.query(
+        "UPDATE user_role_assignments SET revoked_at=now() WHERE user_id=$1 AND community_id=$2",
+        [outsider.user, other.id],
+      );
+      await assert.rejects(
+        registration.inspect(token),
+        (e) => e.status === 410,
       );
       await db.query(
         "UPDATE community_memberships SET status='SUSPENDED' WHERE user_id=$1",

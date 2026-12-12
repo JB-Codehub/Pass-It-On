@@ -71,7 +71,9 @@ export function CommunityPanel({
           <strong>{a.name}</strong>
         </div>
       ))}
-      {data.platform && (
+      {data.communities.some(
+        (community) => community.id === data.scope && community.canManage,
+      ) && (
         <>
           <form className="publishForm" onSubmit={inviteAdmin}>
             <h3>Add a community administrator</h3>

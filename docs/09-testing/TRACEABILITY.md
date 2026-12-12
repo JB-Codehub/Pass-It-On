@@ -19,3 +19,8 @@ Every individual page/form specifies additional acceptance IDs. Expand traceabil
 |---|---|
 | AC-FRM-001-01/02/03/04 | src/tests/unit/registration.test.mjs and src/tests/integration/registration.test.mjs |
 | AC-UX-02-02/03/04, AC-UX-05-02/04, AC-UX-06-01 and pending access denial | src/tests/features/resident-registration.feature through Playwright |
+
+| Acceptance ID | Executable evidence | Status |
+|---|---|---|
+| AC-ADM-SCOPE-01 | `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` through Playwright | Passed locally |
+| AC-GLOBAL-01 | `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` through Playwright | Passed locally |

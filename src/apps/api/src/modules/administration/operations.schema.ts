@@ -29,6 +29,7 @@ const postFields = {
   availableFrom: z.iso.datetime().optional(),
   availableUntil: z.iso.datetime().optional(),
   collectBy: z.iso.datetime().optional(),
+  globalMarketplace: z.boolean().optional(),
   title: text(120),
   description: text(2000),
   categoryId: z.uuid(),

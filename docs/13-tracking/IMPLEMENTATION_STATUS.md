@@ -1,4 +1,8 @@
 # Implementation status
+
+## Admin scope and Global marketplace
+
+Implemented and verified locally. Super Admins can administer across communities. Community Admins retain scoped operations and can manage administrators and residents in their assigned communities. Sellers can opt published listings into a cross-community catalog for approved residents. Release approval and the hosted migration are pending. [Acceptance criteria and evidence](../audit/ADMIN_AND_GLOBAL_MARKETPLACE.md)
 | Slice | Status | Next gate |
 |---|---|---|
 | Core domain validation | 18 unit tests passed | expand edge coverage |

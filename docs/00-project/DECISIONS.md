@@ -65,3 +65,9 @@ Bookmarks belong to one resident and community and follow the listing across pub
 ## Approved MVP category seed
 
 The owner approved a one-time reset of `passiton` and `passiton_demo` and supplied 50 categories for a single MVP community. The reset preserves the schema and role definitions. It creates one platform administrator identity per database and gives that identity the usual scoped admin grant for the community it bootstraps. Production retains passkey enrollment with a private setup code. The ten headings organize the seed catalog. Categories stay community-scoped, and new communities follow the existing category workflow.
+
+## Administrator scope and Global marketplace
+
+Super Admin can administer any community. Community Admins may add Community Admins and manage residents in the communities where they have an active grant. Existing scoped duties continue. An unused staff invitation stops working if the issuer loses the authority to invite.
+
+An approved seller may opt in to Global marketplace from Post & Sell. Existing listings remain community-only. Approved residents can browse published opt-in listings from active communities, including their listing media. Guest and pending resident access remain restricted. Cross-community browsing does not change saved items, chat, reservation, or appointment permissions.

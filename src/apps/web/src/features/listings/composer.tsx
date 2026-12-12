@@ -34,20 +34,19 @@ export function Composer({
     [category, setCategory] = useState(""),
     [requesting, setRequesting] = useState(false),
     [saving, setSaving] = useState(false);
-  const [initial] = useState<ListingFields>(
-    () =>
-      recovered?.fields ?? {
-        title: existing?.title ?? "",
-        description: existing?.description ?? "",
-        categoryId: existing?.category_id ?? "",
-        condition: existing?.condition ?? "Good",
-        priceType: existing?.price_type ?? "FREE",
-        amount: existing?.price_amount ?? "",
-        availableFrom: localTime(existing?.available_from),
-        availableUntil: localTime(existing?.available_until),
-        collectBy: localTime(existing?.collect_by),
-      },
-  );
+  const [initial] = useState<ListingFields>(() => ({
+    title: existing?.title ?? "",
+    description: existing?.description ?? "",
+    categoryId: existing?.category_id ?? "",
+    condition: existing?.condition ?? "Good",
+    priceType: existing?.price_type ?? "FREE",
+    amount: existing?.price_amount ?? "",
+    availableFrom: localTime(existing?.available_from),
+    availableUntil: localTime(existing?.available_until),
+    collectBy: localTime(existing?.collect_by),
+    globalMarketplace: existing?.global_marketplace ?? false,
+    ...recovered?.fields,
+  }));
   const {
     register,
     handleSubmit,
@@ -388,6 +387,21 @@ export function Composer({
               Offer range AED {negotiation.min}–{negotiation.max} (±10%)
             </p>
           )}
+          <fieldset>
+            <legend>Listing visibility</legend>
+            <label className="studioVisibility">
+              <input
+                type="checkbox"
+                aria-describedby="global-marketplace-note"
+                {...register("globalMarketplace")}
+              />
+              Show in Global marketplace
+            </label>
+            <p id="global-marketplace-note">
+              Approved residents in other communities can view this listing and
+              its photos after publication.
+            </p>
+          </fieldset>
           <fieldset>
             <legend>Seller availability</legend>
             <p>Choose a window for inspection or pickup in your local time.</p>

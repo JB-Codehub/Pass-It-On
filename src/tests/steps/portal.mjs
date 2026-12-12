@@ -139,6 +139,28 @@ When(
         );
       }, fixture);
     await this.seller.getByLabel("Item title").fill("Demo reading lamp");
+    const visibility = this.seller.getByRole("checkbox", {
+      name: "Show in Global marketplace",
+    });
+    assert.equal(await visibility.isChecked(), false);
+    await visibility.check();
+    const original = this.seller.viewportSize();
+    const visibilityGroup = this.seller.getByRole("group", {
+      name: "Listing visibility",
+    });
+    await mkdir("reports/portal", { recursive: true });
+    for (const width of [390, 1440]) {
+      await this.seller.setViewportSize({ width, height: 900 });
+      await visibilityGroup.screenshot({
+        path: "reports/portal/listing-visibility-" + width + ".png",
+      });
+      assert.ok(
+        await this.seller.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+    if (original) await this.seller.setViewportSize(original);
     await this.seller
       .getByLabel("Description", { exact: true })
       .fill("Adjustable reading lamp for collection.");
@@ -158,6 +180,7 @@ When(
       "Demo reading lamp",
     );
     await this.seller.getByAltText("Saved listing photo").first().waitFor();
+    assert.equal(await visibility.isChecked(), true);
     await this.seller
       .getByLabel("Description", { exact: true })
       .fill("Adjustable reading lamp with collection details.");
@@ -192,6 +215,53 @@ When("staff reviews the gallery and publishes the listing", async function () {
     .getByRole("button", { name: "Publish", exact: true })
     .waitFor({ state: "hidden" });
 });
+Then(
+  "a resident from another community can view the opt-in listing in Global marketplace",
+  async function () {
+    const existingAdminUrl = this.page.url();
+    const db = new pg.Client({
+      connectionString: process.env.PIO_BDD_DATABASE_URL,
+    });
+    await db.connect();
+    let community;
+    try {
+      const result = await db.query(
+        "SELECT id FROM communities WHERE slug='garden-heights-demo'",
+      );
+      community = result.rows[0].id;
+    } finally {
+      await db.end();
+    }
+    try {
+      await this.page.goto("/admin?view=community&community=" + community);
+      const invite = await createResidentInvitation(this.page);
+      const visitor = await resident(this, "Synthetic Global Visitor", invite);
+      await visitor.getByText("No matching items in this community.").waitFor();
+      await visitor
+        .getByRole("button", { name: "Global marketplace", exact: true })
+        .click();
+      await visitor
+        .locator(".shopTile")
+        .filter({ hasText: "Demo reading lamp" })
+        .click();
+      await visitor
+        .getByRole("heading", { name: "Demo reading lamp" })
+        .waitFor();
+      await visitor
+        .getByText("This item is listed in another community.", {
+          exact: false,
+        })
+        .waitFor();
+      assert.equal(
+        await visitor.getByRole("button", { name: "Chat with seller" }).count(),
+        0,
+      );
+    } finally {
+      await this.page.goto(existingAdminUrl);
+    }
+  },
+);
+
 Then(
   "the neighbour can browse its photos and play its private video",
   async function () {
@@ -349,6 +419,14 @@ Then(
       .locator(".shopTile")
       .filter({ hasText: "Demo reading lamp" })
       .waitFor();
+    await p
+      .getByRole("button", { name: "Global marketplace", exact: true })
+      .click();
+    await p
+      .locator(".shopTile")
+      .filter({ hasText: "Demo reading lamp" })
+      .waitFor();
+    await p.getByRole("button", { name: "My community", exact: true }).click();
     await p.getByRole("button", { name: "Fair", exact: true }).click();
     await p.getByText("No matching items in this community.").waitFor();
   },
@@ -458,10 +536,36 @@ Then(
       .getByRole("heading", { name: this.communityName, exact: true })
       .waitFor();
     await activate.getByRole("button", { name: "Admin", exact: true }).click();
+    this.scopedAdmin = activate;
+  },
+);
+
+Then(
+  "that community admin can invite a second administrator to the same community",
+  async function () {
+    const admin = this.scopedAdmin;
     assert.equal(
-      await activate.getByRole("button", { name: "Add administrator" }).count(),
-      0,
+      await admin.getByLabel("Community", { exact: true }).inputValue(),
+      this.communityName,
     );
+    await admin.getByLabel("Full name").fill("Synthetic Scoped Delegate");
+    await admin
+      .getByLabel("Phone with country code")
+      .fill("+1202" + String(randomInt(1000000, 9999999)));
+    await admin
+      .getByRole("button", { name: "Add administrator", exact: true })
+      .click();
+    const link = admin.getByRole("link", {
+      name: "Open admin activation link",
+    });
+    await link.waitFor();
+    const context = await this.context
+      .browser()
+      .newContext({ baseURL: process.env.PIO_WEB_URL });
+    this.extra.push(context);
+    const invite = await context.newPage();
+    await invite.goto(await link.getAttribute("href"));
+    await invite.getByRole("button", { name: "Activate account" }).waitFor();
   },
 );
 

@@ -672,6 +672,19 @@ body:has(.storefront) main {
 .studioFields legend {
   font-weight: 700;
 }
+
+.shopPortal .studioFields .studioVisibility {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+}
+.studioVisibility input[type="checkbox"] {
+  accent-color: var(--ink);
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: 0 0 auto;
+}
 .inlineCategorySearch {
   flex-wrap: nowrap;
 }
