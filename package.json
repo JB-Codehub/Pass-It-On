@@ -15,6 +15,7 @@
     "db:migrate": "node --env-file-if-exists=.env src/database/run.mjs migrate",
     "db:seed": "node --env-file-if-exists=.env src/database/run.mjs seed",
     "lint": "eslint src/apps/web",
+    "format:check": "prettier --check scripts/reset-mvp-db.mjs src/seed/mvp-categories.json src/tests/integration/mvp-reset.test.mjs",
     "typecheck": "tsc -p src/apps/web --noEmit && tsc -p src/apps/api --noEmit",
     "build": "npm run build --workspaces --if-present",
     "test:unit": "node --test src/tests/unit/*.test.mjs",
@@ -35,6 +36,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16",
     "playwright": "^1",
+    "prettier": "3.8.1",
     "typescript": "^5.9"
   }
 }

@@ -61,3 +61,7 @@ An active reservation with an open or escalated dispute remains protected. A sco
 ## Saved items
 
 Bookmarks belong to one resident and community and follow the listing across published revisions. Saving is idempotent. Removing archives the bookmark so a repeat save can reactivate it. Ineligible listings keep a removable placeholder with no private listing details or media. An approved membership is required for every read and change.
+
+## Approved MVP category seed
+
+The owner approved a one-time reset of `passiton` and `passiton_demo` and supplied 50 categories for a single MVP community. The reset preserves the schema and role definitions. It creates one platform administrator identity per database and gives that identity the usual scoped admin grant for the community it bootstraps. Production retains passkey enrollment with a private setup code. The ten headings organize the seed catalog. Categories stay community-scoped, and new communities follow the existing category workflow.

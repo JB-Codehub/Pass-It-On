@@ -36,6 +36,7 @@ jobs:
           mkdir -p .local
           printf '%s\n' 'postgresql://pio_ci:pio_ci_only@127.0.0.1:55432/pio_development' > .local/database-url
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run build
       - name: Unit and PostgreSQL integration tests

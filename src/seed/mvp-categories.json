@@ -1,0 +1,70 @@
+{
+  "Furniture & Home Living": [
+    "Sofas & Seating",
+    "Beds & Mattresses",
+    "Tables & Dining",
+    "Chairs & Stools",
+    "Wardrobes & Cabinets",
+    "Storage & Shelving",
+    "Home Decor",
+    "Curtains, Rugs & Carpets",
+    "Lighting",
+    "Bedding & Home Linen"
+  ],
+  "Home & Kitchen Appliances": [
+    "Refrigerators & Freezers",
+    "Washing Machines & Dryers",
+    "Cooking Appliances",
+    "Small Kitchen Appliances",
+    "Cooling & Air Quality",
+    "Cleaning Appliances",
+    "Kitchenware & Diningware",
+    "Other Home Appliances"
+  ],
+  "Electronics & Technology": [
+    "Mobile Phones & Tablets",
+    "Computers & Laptops",
+    "Computer Accessories",
+    "TVs & Entertainment",
+    "Audio & Headphones",
+    "Cameras & Photography",
+    "Gaming & Consoles",
+    "Smart Devices & Wearables"
+  ],
+  "Baby & Kids": [
+    "Baby Strollers & Car Seats",
+    "Baby & Kids Furniture",
+    "Baby Care & Accessories",
+    "Toys & Games",
+    "Kids Clothing & Footwear",
+    "School Supplies"
+  ],
+  "Fashion & Lifestyle": [
+    "Men's Clothing",
+    "Women's Clothing",
+    "Footwear",
+    "Bags & Fashion Accessories",
+    "Watches & Jewellery",
+    "Personal Care Appliances"
+  ],
+  "Sports & Fitness": [
+    "Fitness Equipment",
+    "Bicycles & Scooters",
+    "Sports Equipment",
+    "Camping & Outdoor Recreation"
+  ],
+  "Books, Education & Hobbies": [
+    "Books & Educational Materials",
+    "Musical Instruments",
+    "Arts, Crafts & Collectibles"
+  ],
+  "Garden & Home Improvement": [
+    "Plants & Gardening",
+    "Tools & Home Improvement"
+  ],
+  "Travel & Pet Accessories": [
+    "Luggage & Travel Accessories",
+    "Pet Accessories"
+  ],
+  "Miscellaneous": ["Other Household Items"]
+}

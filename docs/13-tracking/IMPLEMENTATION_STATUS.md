@@ -121,3 +121,7 @@ The welcome photo refresh replaces the Chapter 5 courtyard, all four offers, and
 ## PWA installation
 
 The root layout now links the existing manifest and Apple touch icon. Chromium discovers the same installable app on welcome and sign-in, and the installed app launches at the welcome page in standalone mode. AC-PWA-001 covers the manifest and icon checks. Offline support is tracked in UX-76.
+
+## MVP database bootstrap
+
+The owner-approved reset command replaces application records in either explicitly confirmed Neon database with one administrator, one MVP community and 50 approved categories. The migration history and role definitions are preserved. AC-DB-MVP-001 verifies fresh bootstrap counts, production setup-code validation and safe refusal on an unexpected schema. Prettier checks cover the reset, seed catalog and integration test.
