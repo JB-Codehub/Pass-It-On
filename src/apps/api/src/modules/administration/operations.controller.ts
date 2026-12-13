@@ -122,8 +122,11 @@ export class OperationsController {
   }
   @Get("conversations")
   @Header("Cache-Control", "private, no-store")
-  conversations(@Headers("cookie") cookie: string) {
-    return this.operations.conversations(cookie);
+  conversations(
+    @Headers("cookie") cookie: string,
+    @Query("community") community?: string,
+  ) {
+    return this.operations.conversations(cookie, community);
   }
   @Get("workspace")
   @Header("Cache-Control", "private, no-store")
@@ -136,7 +139,7 @@ export class OperationsController {
   ) {
     if (mode === "deals") return this.operations.disputes(cookie, caseId);
     if (mode === "compose-draft")
-      return this.operations.composeDraft(cookie, draftId);
+      return this.operations.composeDraft(cookie, draftId, community);
     return this.operations.view(cookie, mode, community);
   }
   @Post("workspace")

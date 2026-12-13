@@ -75,3 +75,7 @@ An approved seller may opt in to Global marketplace from Post & Sell. Existing l
 ## Administrator invitations and access changes
 
 A Super Admin can invite a platform administrator or an administrator for an active community. A Community Admin can invite only a Community Admin for an active community they manage. The invitation's server-side scope determines the grant. Staff set their own passwords, and existing accounts retain their profile details. Versioned status actions apply to Community Admin grants. The directory displays the latest recorded authenticated session as the last sign-in.
+
+## Staff-authored listings
+
+An active Community Admin may sell in a community they administer. A Super Admin may sell in any active community. Staff use their own identity and the shared composer. The server marks new staff listings and records automatic approval when submitted or revised. Existing resident listings retain their moderation rules. Buyers still need an approved community membership to start a conversation. Staff with no resident membership can participate only as the seller of their own staff listing, while their grant remains active.

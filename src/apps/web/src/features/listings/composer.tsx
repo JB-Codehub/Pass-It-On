@@ -12,6 +12,7 @@ import Image from "next/image";
 import { UploadZone, type Upload } from "./portal-media";
 import { priceRange } from "./pickup";
 import { Icon } from "../administration/shop-shell";
+import { FormDialog } from "../administration/form-dialog";
 import type { Workspace, Send, OwnedPost } from "./portal-types";
 export function Composer({
   data,
@@ -20,6 +21,7 @@ export function Composer({
   existing,
   recovered,
   back,
+  modal = false,
 }: {
   data: Workspace;
   send: Send;
@@ -27,6 +29,7 @@ export function Composer({
   existing?: OwnedPost;
   recovered?: WorkingDraft;
   back: () => void;
+  modal?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const [files, setFiles] = useState<Upload[]>(() => recovered?.media ?? []),
@@ -142,6 +145,8 @@ export function Composer({
         : undefined,
     });
     if (result) done(draft ? "Draft saved." : "Post submitted.");
+    else
+      setError("The post could not be saved. Your draft is still available.");
   }
   async function leave(manualSave: boolean) {
     setSaving(true);
@@ -175,20 +180,25 @@ export function Composer({
         </p>
       </section>
     );
-  return (
+  const title = existing
+    ? "Edit post"
+    : recovered
+      ? "Continue draft"
+      : "Add post";
+  const content = (
     <>
-      <button
-        type="button"
-        className="backLink composerBack"
-        disabled={busy}
-        onClick={() => void leave(false)}
-      >
-        <span aria-hidden="true">←</span> Back to my posts
-      </button>
+      {!modal && (
+        <button
+          type="button"
+          className="backLink composerBack"
+          disabled={busy}
+          onClick={() => void leave(false)}
+        >
+          <span aria-hidden="true">←</span> Back to my posts
+        </button>
+      )}
       <div className="demoHeading">
-        <h1>
-          {existing ? "Edit post" : recovered ? "Continue draft" : "Add post"}
-        </h1>
+        {!modal && <h1>{title}</h1>}
         <p className="draftIndicator" role="status">
           {status === "saving"
             ? "Saving draft…"
@@ -451,13 +461,26 @@ export function Composer({
               {isSubmitting
                 ? "Submitting…"
                 : existing?.status === "PUBLISHED"
-                  ? "Save changes for review"
+                  ? "Save changes"
                   : "Submit post"}
             </button>
           </div>
         </div>
       </form>
     </>
+  );
+  return modal ? (
+    <FormDialog
+      title={title}
+      wide
+      onClose={() => {
+        if (!busy) void leave(false);
+      }}
+    >
+      {content}
+    </FormDialog>
+  ) : (
+    content
   );
 }
 

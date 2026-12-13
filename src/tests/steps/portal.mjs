@@ -8,6 +8,45 @@ import { createResidentInvitation } from "./admin-login.mjs";
 import pg from "pg";
 const photo = "src/tests/fixtures/uploads/listing/item-photo.webp";
 const other = "src/tests/fixtures/uploads/listing/item-photo.jpg";
+Then(
+  "I can post an item in the admin composer without resident membership",
+  async function () {
+    const page = this.page;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .getByRole("button", { name: "Post & Sell", exact: true })
+      .last()
+      .click();
+    await page.getByRole("button", { name: "Add post", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Add post" });
+    await dialog.getByLabel("Item title").fill("Synthetic staff lamp");
+    await dialog
+      .getByLabel("Description", { exact: true })
+      .fill("A lamp listed by the community team.");
+    await dialog.getByLabel("Find category").fill("Lighting");
+    await dialog
+      .getByRole("button", { name: "Add category", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Lighting", pressed: true })
+      .waitFor();
+    await dialog.getByLabel("Listing media").setInputFiles(photo);
+    await dialog.getByAltText("item-photo.webp").waitFor();
+    await mkdir("reports/portal", { recursive: true });
+    await dialog.screenshot({
+      path: "reports/portal/staff-listing-mobile.png",
+    });
+    await dialog
+      .getByRole("button", { name: "Submit post", exact: true })
+      .click();
+    await dialog.waitFor({ state: "hidden" });
+    await page
+      .locator(".demoRow")
+      .filter({ hasText: "Synthetic staff lamp" })
+      .getByText("Published", { exact: true })
+      .waitFor();
+  },
+);
 async function resident(world, name, href) {
   const context = await world.context
     .browser()

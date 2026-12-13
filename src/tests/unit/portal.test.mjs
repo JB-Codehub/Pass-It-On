@@ -48,6 +48,18 @@ const scope = randomUUID(),
     priceType: "FREE",
     amount: "0",
   };
+test("AC-STAFF-SELL-01 listing commands do not accept staff provenance or an approval status", () => {
+  const listing = { ...base, photo: "YWJj" };
+  assert.equal(commands.safeParse(listing).success, true);
+  assert.equal(
+    commands.safeParse({ ...listing, staff_sale: true }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...listing, status: "PUBLISHED" }).success,
+    false,
+  );
+});
 test("AC-LST-001 cover is an image, max one clip and eight media", () => {
   const image = { kind: "image", data: "YWJj" },
     video = { ...image, kind: "video" };

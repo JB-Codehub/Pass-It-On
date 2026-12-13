@@ -17,7 +17,15 @@ const labels: Record<string, string> = {
   RESERVED: "Reserved",
   SOLD: "Sold",
 };
-export function PostList({ data, send }: { data: Workspace; send: Send }) {
+export function PostList({
+  data,
+  send,
+  staff = false,
+}: {
+  data: Workspace;
+  send: Send;
+  staff?: boolean;
+}) {
   const router = useRouter();
   const [creating, setCreating] = useState(false),
     [editing, setEditing] = useState<OwnedPost | null>(null),
@@ -39,10 +47,11 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
     setRecovered(undefined);
     router.refresh();
   }
-  if (creating || editing || recovered)
-    return (
+  const composer =
+    creating || editing || recovered ? (
       <Composer
         data={data}
+        modal={staff}
         send={send}
         existing={editing ?? undefined}
         recovered={recovered}
@@ -53,7 +62,8 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
           closeComposer();
         }}
       />
-    );
+    ) : null;
+  if (!staff && composer) return composer;
   return (
     <section className="postList">
       <div className="demoHeading">
@@ -100,7 +110,9 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
         <p className="shopEmpty">
           {data.canPost
             ? "Your drafts and submitted posts will appear here."
-            : "An approved resident membership is required to post."}
+            : staff
+              ? "Select an active community to post an item."
+              : "An approved resident membership is required to post."}
         </p>
       )}
       {(!filter || filter === "DRAFT") &&
@@ -121,7 +133,9 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
                 setError("");
                 try {
                   const response = await fetch(
-                    "/api/v1/workspace?mode=compose-draft&draft=" + draft.id,
+                    "/api/v1/workspace?mode=compose-draft&draft=" +
+                      draft.id +
+                      (data.scope ? "&community=" + data.scope : ""),
                     { cache: "no-store" },
                   );
                   if (!response.ok) throw Error();
@@ -269,6 +283,7 @@ export function PostList({ data, send }: { data: Workspace; send: Send }) {
             )}
           </div>
         ))}
+      {composer}
     </section>
   );
 }

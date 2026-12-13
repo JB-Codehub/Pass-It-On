@@ -19,6 +19,7 @@ import {
 import { savedItems, setSavedItem } from "../listings/saved-items";
 import { disputeQueue, reviewDispute } from "../listings/deal-exceptions";
 import { browse, catalog, globalMarketplaceAccess } from "../listings/catalog";
+import { activeSeller } from "../listings/seller-access";
 import { passwordStaffEnabled } from "../identity/staff-passkeys";
 import {
   BadRequestException,
@@ -48,6 +49,8 @@ interface Actor {
   resident: string | null;
 }
 const deny = () => new ForbiddenException("Access restricted.");
+const canManage = (actor: Actor, scope: string) =>
+  actor.platform || actor.grants.includes(scope);
 const conflict = () =>
   new ConflictException("The record has changed. Refresh and try again.");
 @Injectable()
@@ -134,11 +137,24 @@ export class OperationsService {
       return notifications(db, actor.resident, actor.id);
     });
   }
-  async conversations(cookie: string) {
+  async conversations(cookie: string, requested?: string) {
+    if (requested !== undefined && !z.uuid().safeParse(requested).success)
+      throw new BadRequestException("Invalid community.");
     return this.transaction(async (db) => {
       const actor = await this.actor(db, cookie);
-      if (!actor.resident) throw deny();
-      return inbox(db, actor.resident, actor.id);
+      const scope = requested ?? actor.resident;
+      if (!scope || (actor.resident !== scope && !canManage(actor, scope)))
+        throw deny();
+      if (
+        !(
+          await db.query(
+            "SELECT FROM communities WHERE id=$1 AND status='ACTIVE' FOR SHARE",
+            [scope],
+          )
+        ).rowCount
+      )
+        throw deny();
+      return inbox(db, scope, actor.id, actor.resident !== scope);
     });
   }
   async disputes(cookie: string, id?: string) {
@@ -183,9 +199,19 @@ export class OperationsService {
           [a.id],
         )
       ).rows[0];
+      const canBuy = !!scope && a.resident === scope;
+      const canPost =
+        canBuy ||
+        !!(
+          admin &&
+          scope &&
+          canManage(a, scope) &&
+          communities.some((c) => c.id === scope && c.status === "ACTIVE")
+        );
       const base = {
         profile,
-        canPost: a.resident === scope,
+        canPost,
+        canBuy,
         csrf: a.csrf,
         platform: a.platform,
         communities: communities.map((c) => ({
@@ -251,28 +277,27 @@ export class OperationsService {
         members,
         categories,
         items,
-        mine:
-          a.resident === scope
-            ? (
-                await db.query(
-                  `SELECT l.id,l.title,l.description,l.category_id,l.condition,l.status,l.version,l.price_amount,l.price_type,l.moderation_reason,l.available_from,l.available_until,l.collect_by,l.global_marketplace,
+        mine: canPost
+          ? (
+              await db.query(
+                `SELECT l.id,l.title,l.description,l.category_id,l.condition,l.status,l.version,l.price_amount,l.price_type,l.moderation_reason,l.available_from,l.available_until,l.collect_by,l.global_marketplace,
                     EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,
                     COALESCE((SELECT json_agg(json_build_object('id',m.id,'type',m.content_type) ORDER BY m.position) FROM listing_media m WHERE m.listing_id=l.id AND m.version=l.version),'[]') AS media
                     FROM listings l WHERE l.community_id=$1 AND l.seller_id=$2 ORDER BY l.created_at DESC,l.id`,
-                  [scope, a.id],
-                )
-              ).rows
-            : [],
-        composeDrafts: admin
-          ? []
-          : (
+                [scope, a.id],
+              )
+            ).rows
+          : [],
+        composeDrafts: canPost
+          ? (
               await db.query(
                 `SELECT id,version,listing_id,listing_version,fields->>'title' AS title,updated_at
            FROM listing_compose_drafts WHERE owner_id=$1 AND community_id=$2 AND archived_at IS NULL
            ORDER BY updated_at DESC,id`,
                 [a.id, scope],
               )
-            ).rows,
+            ).rows
+          : [],
         ...(await communityData(db, scope, admin)),
         ...(admin
           ? {
@@ -287,13 +312,31 @@ export class OperationsService {
       };
     });
   }
-  async composeDraft(cookie: string, id?: string) {
-    if (!z.uuid().safeParse(id).success)
+  async composeDraft(cookie: string, id?: string, requested?: string) {
+    if (
+      !z.uuid().safeParse(id).success ||
+      (requested !== undefined && !z.uuid().safeParse(requested).success)
+    )
       throw new BadRequestException("Invalid draft reference.");
     return this.transaction(async (db) => {
       const actor = await this.actor(db, cookie);
-      if (!actor.resident || !id) throw deny();
-      return composeDraftDetails(db, actor.id, actor.resident, id);
+      const scope = requested ?? actor.resident;
+      if (
+        !scope ||
+        !id ||
+        (actor.resident !== scope && !canManage(actor, scope))
+      )
+        throw deny();
+      if (
+        !(
+          await db.query(
+            "SELECT FROM communities WHERE id=$1 AND status='ACTIVE' FOR SHARE",
+            [scope],
+          )
+        ).rowCount
+      )
+        throw deny();
+      return composeDraftDetails(db, actor.id, scope, id);
     });
   }
   async catalog(cookie: string, query: unknown) {
@@ -336,8 +379,8 @@ export class OperationsService {
         JOIN categories cat ON cat.id=l.category_id AND cat.community_id=l.community_id AND cat.status='ACTIVE'
         JOIN communities c ON c.id=l.community_id AND c.status='ACTIVE'
         WHERE m.id=$1 AND (
-          (l.status='PUBLISHED' AND (l.community_id=$2 OR ($2::uuid IS NOT NULL AND ${globalMarketplaceAccess})))
-          OR (l.status='DRAFT' AND l.community_id=$2 AND l.seller_id=$4)
+          (l.status='PUBLISHED' AND ((l.community_id=$2 AND (NOT l.staff_sale OR ${activeSeller})) OR ($2::uuid IS NOT NULL AND ${globalMarketplaceAccess})))
+          OR (l.status='DRAFT' AND l.seller_id=$4 AND (l.community_id=$2 OR (l.staff_sale AND ($5::boolean OR l.community_id=ANY($3::uuid[])))))
           OR (l.status IN ('PUBLISHED','PENDING_REVIEW') AND ($5::boolean OR l.community_id=ANY($3::uuid[])))
         )`,
         [id, a.resident, a.grants, a.id, a.platform],
@@ -369,10 +412,12 @@ export class OperationsService {
         if (!a.platform) throw deny();
       } else if (cmd.operation !== "avatar") {
         const resident =
-          isCoordination(cmd) ||
+          cmd.operation === "start-chat" ||
           cmd.operation === "set-saved-item" ||
           cmd.operation === "read-notification" ||
-          cmd.operation === "notification-settings" ||
+          cmd.operation === "notification-settings";
+        const seller =
+          isCoordination(cmd) ||
           cmd.operation === "suggest" ||
           cmd.operation === "submit" ||
           cmd.operation === "save-compose-draft" ||
@@ -384,7 +429,7 @@ export class OperationsService {
         if (
           resident
             ? a.resident !== scope
-            : !a.platform && !a.grants.includes(scope)
+            : !canManage(a, scope) && (!seller || a.resident !== scope)
         )
           throw deny();
         const active = await db.query(
@@ -456,7 +501,12 @@ export class OperationsService {
   }
   private async apply(db: PoolClient, a: Actor, cmd: Command): Promise<string> {
     if (isCoordination(cmd)) {
-      const id = await coordinate(db, a.id, cmd);
+      const id = await coordinate(
+        db,
+        a.id,
+        cmd,
+        a.resident !== cmd.communityId,
+      );
       if (cmd.operation !== "start-chat") {
         const kind =
           cmd.operation === "send-message"
@@ -552,14 +602,26 @@ export class OperationsService {
       }
       case "submit-draft": {
         const r = await db.query(
-          `UPDATE listings l SET status=CASE WHEN cm.post_approval='AUTO' OR
+          `UPDATE listings l SET status=CASE WHEN l.staff_sale OR cm.post_approval='AUTO' OR
           (cm.post_approval='HYBRID' AND cm.auto_category_id=l.category_id AND l.price_amount<=cm.auto_price_limit)
           THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END
           FROM communities cm,categories c WHERE l.id=$1 AND l.community_id=$2 AND l.seller_id=$3
-          AND l.version=$4 AND l.status='DRAFT' AND cm.id=l.community_id AND c.id=l.category_id AND c.status='ACTIVE'`,
-          [cmd.id, cmd.communityId, a.id, cmd.version],
+          AND l.version=$4 AND l.status='DRAFT' AND cm.id=l.community_id AND c.id=l.category_id AND c.status='ACTIVE'
+          AND (NOT l.staff_sale OR $5::boolean) RETURNING l.staff_sale`,
+          [
+            cmd.id,
+            cmd.communityId,
+            a.id,
+            cmd.version,
+            canManage(a, cmd.communityId),
+          ],
         );
         if (!r.rowCount) throw conflict();
+        if (r.rows[0].staff_sale)
+          await db.query(
+            "INSERT INTO moderation_decisions(listing_id,version,actor_id,decision,reason) VALUES($1,$2,$3,'APPROVE','Automatic approval for a staff listing')",
+            [cmd.id, cmd.version, a.id],
+          );
         return cmd.id;
       }
       case "invite": {
@@ -741,8 +803,14 @@ export class OperationsService {
         ];
         if (cmd.operation === "edit-listing") {
           const locked = await db.query(
-            "SELECT FROM listings WHERE id=$1 AND community_id=$2 AND seller_id=$3 AND version=$4 AND status IN ('PUBLISHED','DRAFT') FOR UPDATE",
-            [cmd.id, cmd.communityId, a.id, cmd.version],
+            "SELECT FROM listings WHERE id=$1 AND community_id=$2 AND seller_id=$3 AND version=$4 AND status IN ('PUBLISHED','DRAFT') AND (NOT staff_sale OR $5::boolean) FOR UPDATE",
+            [
+              cmd.id,
+              cmd.communityId,
+              a.id,
+              cmd.version,
+              canManage(a, cmd.communityId),
+            ],
           );
           if (!locked.rowCount) throw conflict();
           if (
@@ -764,23 +832,28 @@ export class OperationsService {
             ? await db.query(
                 `UPDATE listings l SET title=$4,description=$5,category_id=$3,condition=$6,price_type=$7,price_amount=$8,
             available_from=$10,available_until=$11,collect_by=$12,global_marketplace=COALESCE($13,l.global_marketplace),moderation_reason=NULL,version=l.version+1,
-            status=CASE WHEN l.status='PUBLISHED' THEN 'PENDING_REVIEW' WHEN $9::boolean THEN 'DRAFT'
+            status=CASE WHEN l.staff_sale AND NOT $9::boolean THEN 'PUBLISHED' WHEN l.status='PUBLISHED' THEN 'PENDING_REVIEW' WHEN $9::boolean THEN 'DRAFT'
             WHEN cm.post_approval='AUTO' OR (cm.post_approval='HYBRID' AND cm.auto_category_id=$3::uuid AND $8::numeric<=cm.auto_price_limit)
             THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END
             FROM communities cm WHERE l.id=$14 AND cm.id=l.community_id AND l.community_id=$1 AND l.seller_id=$2 RETURNING l.*`,
                 [...values, cmd.id],
               )
             : await db.query(
-                `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by,global_marketplace)
+                `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by,global_marketplace,staff_sale)
  SELECT $1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN 'DRAFT'
-  WHEN post_approval='AUTO' OR (post_approval='HYBRID' AND auto_category_id=$3::uuid AND $8::numeric<=auto_price_limit)
-  THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END,$10,$11,$12,COALESCE($13,false) FROM communities WHERE id=$1 RETURNING *`,
-                values,
+  WHEN $14::boolean OR post_approval='AUTO' OR (post_approval='HYBRID' AND auto_category_id=$3::uuid AND $8::numeric<=auto_price_limit)
+  THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END,$10,$11,$12,COALESCE($13,false),$14 FROM communities WHERE id=$1 RETURNING *`,
+                [...values, canManage(a, cmd.communityId)],
               );
         await db.query(
           "INSERT INTO listing_revisions(listing_id,version,snapshot) VALUES($1,$2,$3)",
           [item.id, item.version, item],
         );
+        if (item.staff_sale && item.status === "PUBLISHED")
+          await db.query(
+            "INSERT INTO moderation_decisions(listing_id,version,actor_id,decision,reason) VALUES($1,$2,$3,'APPROVE','Automatic approval for a staff listing')",
+            [item.id, item.version, a.id],
+          );
         if (cmd.operation === "edit-listing") {
           if (!files.length) {
             const copied = await db.query(
@@ -834,8 +907,16 @@ export class OperationsService {
             ? ["DRAFT", "WITHDRAWN", "REJECTED"]
             : ["PENDING_REVIEW", "PUBLISHED"];
         const r = await db.query(
-          "UPDATE listings SET status=$5 WHERE id=$1 AND community_id=$2 AND seller_id=$3 AND version=$4 AND status=ANY($6::text[])",
-          [cmd.id, cmd.communityId, a.id, cmd.version, cmd.action, from],
+          "UPDATE listings SET status=$5 WHERE id=$1 AND community_id=$2 AND seller_id=$3 AND version=$4 AND status=ANY($6::text[]) AND (NOT staff_sale OR $7::boolean)",
+          [
+            cmd.id,
+            cmd.communityId,
+            a.id,
+            cmd.version,
+            cmd.action,
+            from,
+            canManage(a, cmd.communityId),
+          ],
         );
         if (!r.rowCount) throw conflict();
         return cmd.id;

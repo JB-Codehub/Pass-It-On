@@ -129,7 +129,7 @@ export function Shell({
               ))}
           </select>
         </div>
-        {messaging && (
+        {data.canBuy && (
           <button
             className="topNotifications"
             aria-label="Notifications"

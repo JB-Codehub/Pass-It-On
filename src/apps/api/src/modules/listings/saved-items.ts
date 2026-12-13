@@ -1,8 +1,10 @@
 import { NotFoundException } from "@nestjs/common";
 import type { PoolClient } from "pg";
 import { productColumns } from "./catalog";
+import { activeSeller } from "./seller-access";
 
 const eligible = `l.status='PUBLISHED' AND c.status='ACTIVE'
+  AND (NOT l.staff_sale OR ${activeSeller})
   AND EXISTS (SELECT FROM listing_media m WHERE m.listing_id=l.id AND m.version=l.version AND m.position=0)`;
 
 export async function savedItems(

@@ -67,6 +67,7 @@ export interface Workspace {
 
   platform: boolean;
   canPost: boolean;
+  canBuy: boolean;
   scope: string | null;
   csrf: string;
   profile: { name: string; avatar: string | null; version: number };

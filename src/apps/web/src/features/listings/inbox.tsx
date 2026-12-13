@@ -101,10 +101,14 @@ function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
     refetchInterval: 5000,
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await fetch("/api/v1/conversations", {
-        signal,
-        cache: "no-store",
-      });
+      const response = await fetch(
+        "/api/v1/conversations" +
+          (data.scope ? "?community=" + data.scope : ""),
+        {
+          signal,
+          cache: "no-store",
+        },
+      );
       if (!response.ok) throw Error("Chat unavailable.");
       return response.json();
     },

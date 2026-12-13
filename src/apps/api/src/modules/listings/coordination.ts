@@ -3,24 +3,24 @@ import type { PoolClient } from "pg";
 import { confirmHandover, hasDispute, protectedHold } from "./handover";
 import { openDispute, reportMissedPickup } from "./deal-exceptions";
 import type { Coordination } from "./coordination.schema";
+import { activeSeller } from "./seller-access";
 
 const unavailable = () =>
   new ConflictException(
     "This action is unavailable for the current listing, time or request.",
   );
-const activeMember = `EXISTS(SELECT FROM community_memberships m JOIN users u ON u.id=m.user_id
- WHERE m.community_id=l.community_id AND m.user_id=l.seller_id AND m.status='APPROVED' AND u.status='ACTIVE')`;
 
 export async function coordinate(
   db: PoolClient,
   user: string,
   cmd: Coordination,
+  sellerOnly = false,
 ): Promise<string> {
   if (cmd.operation === "start-chat") {
     const result = await db.query(
       `INSERT INTO listing_conversations(community_id,listing_id,buyer_id,seller_id)
    SELECT l.community_id,l.id,$3,l.seller_id FROM listings l JOIN categories c ON c.id=l.category_id
-   WHERE l.id=$1 AND l.community_id=$2 AND l.status='PUBLISHED' AND c.status='ACTIVE' AND l.seller_id<>$3 AND ${activeMember}
+   WHERE l.id=$1 AND l.community_id=$2 AND l.status='PUBLISHED' AND c.status='ACTIVE' AND l.seller_id<>$3 AND ${activeSeller}
    ON CONFLICT (listing_id,buyer_id) DO UPDATE SET buyer_id=excluded.buyer_id RETURNING id`,
       [cmd.listingId, cmd.communityId, user],
     );
@@ -33,11 +33,12 @@ export async function coordinate(
     `SELECT t.*,l.version,l.status,l.price_amount,l.price_type,l.collect_by,l.available_from,l.available_until
   FROM listing_conversations t JOIN listings l ON l.id=t.listing_id
   WHERE t.id=$1 AND t.community_id=$2 AND $3 IN (t.buyer_id,t.seller_id)
+   AND (NOT $4::boolean OR (t.seller_id=$3 AND l.staff_sale)) AND ${activeSeller}
    AND EXISTS(SELECT FROM community_memberships m JOIN users u ON u.id=m.user_id
-     WHERE m.community_id=t.community_id AND m.user_id=CASE WHEN t.buyer_id=$3 THEN t.seller_id ELSE t.buyer_id END
+     WHERE m.community_id=t.community_id AND m.user_id=t.buyer_id
        AND m.status='APPROVED' AND u.status='ACTIVE')
   FOR UPDATE OF l`,
-    [cmd.conversationId, cmd.communityId, user],
+    [cmd.conversationId, cmd.communityId, user, sellerOnly],
   );
   if (!thread) throw new ForbiddenException();
   const conversation = cmd.conversationId;
@@ -282,7 +283,12 @@ async function assertSlot(
   );
   if (!result.rowCount) throw unavailable();
 }
-export async function inbox(db: PoolClient, community: string, user: string) {
+export async function inbox(
+  db: PoolClient,
+  community: string,
+  user: string,
+  sellerOnly = false,
+) {
   const threads = (
     await db.query(
       `SELECT t.id,t.listing_id,l.title,l.status,l.price_type,l.price_amount,
@@ -291,8 +297,9 @@ export async function inbox(db: PoolClient, community: string, user: string) {
  FROM listing_conversations t JOIN listings l ON l.id=t.listing_id
  JOIN users u ON u.id=CASE WHEN t.buyer_id=$2 THEN t.seller_id ELSE t.buyer_id END
  WHERE t.community_id=$1 AND $2 IN(t.buyer_id,t.seller_id)
+ AND (NOT $3::boolean OR (t.seller_id=$2 AND l.staff_sale)) AND (NOT l.staff_sale OR ${activeSeller})
  ORDER BY t.created_at DESC LIMIT 100`,
-      [community, user],
+      [community, user, sellerOnly],
     )
   ).rows;
   const ids = threads.map((t) => t.id);

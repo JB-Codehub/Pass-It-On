@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { activeHold } from "./handover";
+import { activeSeller } from "./seller-access";
 import type { PoolClient } from "pg";
 export const browse = z
   .object({
@@ -28,12 +29,7 @@ export const productColumns = `l.id,l.title,l.condition,l.description,l.price_am
  FROM listing_media f WHERE f.listing_id=l.id AND f.version=l.version) AS media`;
 
 // The caller also checks that the listing and its community and category are active.
-export const globalMarketplaceAccess = `l.global_marketplace AND EXISTS(
-  SELECT FROM community_memberships seller
-  JOIN users account ON account.id=seller.user_id AND account.status='ACTIVE'
-  WHERE seller.community_id=l.community_id AND seller.user_id=l.seller_id
-    AND seller.status='APPROVED'
-)`;
+export const globalMarketplaceAccess = `l.global_marketplace AND ${activeSeller}`;
 
 export async function catalog(
   db: PoolClient,
@@ -46,7 +42,7 @@ export async function catalog(
     high: "l.price_amount DESC",
   }[v.sort];
   const from = `FROM listings l JOIN categories c ON c.id=l.category_id AND c.community_id=l.community_id JOIN communities cm ON cm.id=l.community_id WHERE cm.status='ACTIVE' AND c.status='ACTIVE' AND l.status='PUBLISHED'
- AND (CASE WHEN $8::boolean THEN ${globalMarketplaceAccess} ELSE l.community_id=$1 END)
+ AND (CASE WHEN $8::boolean THEN ${globalMarketplaceAccess} ELSE l.community_id=$1 AND (NOT l.staff_sale OR ${activeSeller}) END)
  AND ($2='' OR strpos(lower(l.title||' '||l.description||' '||c.name),lower($2))>0) AND ($3='' OR c.name=$3) AND ($4='' OR l.condition=$4) AND ($5='' OR l.price_type=$5) AND ($6::numeric IS NULL OR l.price_amount >= $6) AND ($7::numeric IS NULL OR l.price_amount <= $7)`;
   const args = [
     v.community,

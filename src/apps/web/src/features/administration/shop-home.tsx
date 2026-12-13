@@ -25,7 +25,7 @@ export function ShopHome({
         <Gallery
           item={selected}
           contact={
-            data.canPost && !data.mine?.some((p) => p.id === selected.id)
+            data.canBuy && !data.mine?.some((p) => p.id === selected.id)
               ? (mode) => contact(selected.id, mode)
               : undefined
           }

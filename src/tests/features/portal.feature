@@ -1,4 +1,10 @@
 Feature: Residents share approved items in their community
+  @AC-STAFF-SELL-01 @AC-STAFF-SELL-02 @AC-STAFF-SELL-04
+  Scenario: A platform administrator publishes from the shared post dialog
+    Given I sign in with the local development administrator account
+    When I create a community from the Community tab
+    Then I can post an item in the admin composer without resident membership
+
   @AC-GLOBAL-01 @AC-FRM-019-01 @AC-FRM-027-01 @AC-APT-001 @AC-FRM-030-01 @AC-TXN-001 @AC-FRM-032-01 @AC-LST-001 @AC-CAT-001 @AC-FRM-040 @AC-FRM-044 @AC-FRM-046 @AC-FRM-008 @AC-UX-12-01 @AC-UX-12-02 @AC-UX-12-03 @AC-UX-12-04
   Scenario: Moderate, publish and browse a listing with photos and video
     Given I sign in with the local development administrator account

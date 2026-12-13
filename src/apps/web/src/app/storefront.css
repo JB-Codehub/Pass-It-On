@@ -983,6 +983,9 @@ a.communityCard:hover {
 .portalDialog::backdrop {
   background: #162d2699;
 }
+.portalDialogWide {
+  width: min(1100px, calc(100% - 24px));
+}
 .portalDialogHeader {
   display: flex;
   justify-content: space-between;

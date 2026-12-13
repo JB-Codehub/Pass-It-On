@@ -1019,6 +1019,71 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       );
 
       const staff = { cookie: platformCookie, csrf: platformCsrf };
+      await db.query(
+        "UPDATE communities SET post_approval='MANUAL' WHERE id=$1",
+        [area.id],
+      );
+      const staffTitle = "Synthetic staff lamp";
+      const staffDraft = await execute(staff, {
+        ...command,
+        title: staffTitle,
+        draft: true,
+        globalMarketplace: true,
+      });
+      assert.equal(
+        (await ops.view(staff.cookie, "admin", area.id)).mine.find(
+          (p) => p.id === staffDraft.id,
+        ).status,
+        "DRAFT",
+      );
+      await assert.rejects(
+        execute(outsider, { ...command, title: staffTitle }),
+        (e) => e.status === 403,
+      );
+      await execute(staff, {
+        operation: "submit-draft",
+        communityId: area.id,
+        id: staffDraft.id,
+        version: 1,
+      });
+      const staffItem = (
+        await ops.catalog(seller.cookie, { community: area.id, q: staffTitle })
+      ).items[0];
+      assert.equal(staffItem.id, staffDraft.id);
+      assert.equal(
+        (
+          await ops.catalog(outsider.cookie, {
+            community: other.id,
+            q: staffTitle,
+            audience: "global",
+          })
+        ).items[0].id,
+        staffItem.id,
+      );
+      const staffThread = await execute(seller, {
+        operation: "start-chat",
+        communityId: area.id,
+        listingId: staffItem.id,
+      });
+      assert.equal(
+        (await ops.conversations(staff.cookie, area.id)).threads.some(
+          (thread) => thread.id === staffThread.id,
+        ),
+        true,
+      );
+      await execute(staff, {
+        operation: "send-message",
+        communityId: area.id,
+        conversationId: staffThread.id,
+        body: "Collection is available.",
+      });
+      await execute(staff, {
+        operation: "retire-post",
+        communityId: area.id,
+        id: staffItem.id,
+        version: 1,
+        action: "WITHDRAWN",
+      });
       process.env.INVITATION_SHARE_KEY = randomBytes(32).toString("hex");
       const link = await execute(staff, {
         operation: "invite",
@@ -1154,6 +1219,9 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         media: undefined,
         fields: { ...partial.fields, description: "Continued later." },
       });
+      const staffWorkingDraft = await execute(staff, { ...partial, id: randomUUID() });
+      assert.equal((await ops.composeDraft(staff.cookie, staffWorkingDraft.id, area.id)).version, 1);
+      await assert.rejects(ops.composeDraft(outsider.cookie, staffWorkingDraft.id, area.id), (e) => e.status === 403);
       assert.equal(updated.version, 2);
       assert.equal(
         (await ops.composeDraft(seller.cookie, workingId)).media[0].name,

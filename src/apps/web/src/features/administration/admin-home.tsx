@@ -202,7 +202,9 @@ export default function AdminHome({
         {tab === "Transactions" && data.canPost && (
           <Inbox data={data} send={command} threadId="" mode="Transactions" />
         )}
-        {tab === "Post & Sell" && <PostList data={data} send={command} />}
+        {tab === "Post & Sell" && (
+          <PostList data={data} send={command} staff={!resident} />
+        )}
         {tab === "Home" && (
           <ShopHome
             data={data}
@@ -211,7 +213,7 @@ export default function AdminHome({
             contact={contact}
           />
         )}
-        {tab === "Notifications" && data.canPost && (
+        {tab === "Notifications" && data.canBuy && (
           <NotificationCenter
             data={data}
             send={command}

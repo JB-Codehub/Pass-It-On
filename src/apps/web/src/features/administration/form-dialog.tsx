@@ -6,11 +6,13 @@ export function FormDialog({
   onClose,
   children,
   closeOnBackdrop = false,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   closeOnBackdrop?: boolean;
+  wide?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -24,7 +26,7 @@ export function FormDialog({
   return (
     <dialog
       ref={dialog}
-      className="portalDialog"
+      className={wide ? "portalDialog portalDialogWide" : "portalDialog"}
       aria-labelledby={titleId}
       onClick={(event) => {
         if (!closeOnBackdrop || event.target !== event.currentTarget) return;

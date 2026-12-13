@@ -107,7 +107,7 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
     },
   });
   function bookmark(item: Product, compact = false) {
-    if (!data.canPost || item.cross_community) return null;
+    if (!data.canBuy || item.cross_community) return null;
     return (
       <SaveButton
         title={item.title}
@@ -148,7 +148,7 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
           item={selected}
           bookmark={bookmark(selected)}
           contact={
-            data.canPost &&
+            data.canBuy &&
             !selected.cross_community &&
             !data.mine?.some((p) => p.id === selected.id)
               ? (mode) => contact(selected.id, mode)
@@ -199,7 +199,7 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
           <Icon name="filter" /> Filters
         </button>
       </div>
-      {data.canPost && (
+      {data.canBuy && (
         <div
           className="categoryStrip"
           role="group"
