@@ -95,6 +95,11 @@ body:has(.storefront) main {
   --select-padding: 8px;
   --select-font-size: 13px;
 }
+.storeScopeEmpty {
+  padding: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
 .storeFrame {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);

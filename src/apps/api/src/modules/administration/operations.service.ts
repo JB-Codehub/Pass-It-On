@@ -540,7 +540,7 @@ export class OperationsService {
         const {
           rows: [c],
         } = await db.query(
-          "INSERT INTO communities(name,slug,city,address,location,description,rules,cover_photo,member_approval,post_approval,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT') RETURNING id",
+          "INSERT INTO communities(name,slug,city,address,location,description,rules,cover_photo,member_approval,post_approval,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT') ON CONFLICT(slug) DO NOTHING RETURNING id",
           [
             cmd.name,
             cmd.slug,
@@ -554,6 +554,10 @@ export class OperationsService {
             cmd.postApproval,
           ],
         );
+        if (!c)
+          throw new ConflictException(
+            "This community slug is already in use. Choose another slug.",
+          );
         await db.query(
           "INSERT INTO user_role_assignments(user_id,community_id,role_code,assigned_by) VALUES($1,$2,'COMMUNITY_ADMIN',$1)",
           [a.id, c.id],

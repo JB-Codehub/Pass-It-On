@@ -3,6 +3,124 @@ import { Given, When, Then } from "@cucumber/cucumber";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { localUrl } from "../../database/run.mjs";
+import pg from "pg";
+Then(
+  "an empty community directory has a clear scope message",
+  async function () {
+    const url = new URL(process.env.PIO_BDD_DATABASE_URL);
+    assert.equal(url.hostname, "127.0.0.1");
+    assert.match(url.pathname, /^\/pio_bdd_[a-f0-9]{32}$/);
+    const db = new pg.Client({ connectionString: url.href });
+    await db.connect();
+    const { rows } = await db.query(
+      "SELECT id,status FROM communities WHERE status IN ('ACTIVE','DRAFT')",
+    );
+    try {
+      await db.query(
+        "UPDATE communities SET status='SUSPENDED' WHERE id=ANY($1::uuid[])",
+        [rows.map((r) => r.id)],
+      );
+      await this.page.goto("/admin?view=community");
+      await this.page.getByText("No community", { exact: true }).waitFor();
+      await this.page
+        .getByText("Add your first community to start inviting residents.")
+        .waitFor();
+      await this.page
+        .getByRole("button", { name: "Add community", exact: true })
+        .waitFor();
+      assert.equal(await this.page.getByLabel("Active community").count(), 0);
+    } finally {
+      await db.query(
+        "UPDATE communities c SET status=prior.status FROM unnest($1::uuid[],$2::text[]) AS prior(id,status) WHERE c.id=prior.id",
+        [rows.map((r) => r.id), rows.map((r) => r.status)],
+      );
+      await db.end();
+    }
+    await this.page.goto("/admin");
+  },
+);
+Then(
+  "a duplicate or invalid community form stays open with feedback",
+  async function () {
+    const page = this.page;
+    await page
+      .getByRole("button", { name: "Invite resident", exact: true })
+      .waitFor();
+    this.communityDetails = page.url();
+    await page.goto("/admin?view=community");
+    await page
+      .getByRole("button", { name: "Add community", exact: true })
+      .click();
+    const form = page.getByRole("dialog", { name: "Add community" });
+    const name = form.getByLabel("Community name");
+    const slug = form.getByLabel("Community slug");
+    const save = form.getByRole("button", { name: "Save draft" });
+    await save.click();
+    assert.equal(
+      await name.evaluate((field) => field.validity.valueMissing),
+      true,
+    );
+    await name.fill(this.communityName);
+    await slug.fill("Invalid slug!");
+    await save.click();
+    assert.equal(
+      await slug.evaluate((field) => field.validity.patternMismatch),
+      true,
+    );
+    await slug.fill(this.communityName.toLowerCase().replaceAll(" ", "-"));
+    await save.click();
+    await form
+      .getByText("This community slug is already in use. Choose another slug.")
+      .waitFor();
+    assert.equal(await name.inputValue(), this.communityName);
+    await form.getByRole("button", { name: "Close form" }).click();
+    await page.goto(this.communityDetails);
+  },
+);
+Then(
+  "I can reopen the same QR, revoke it and create a working replacement",
+  async function () {
+    const page = this.page;
+    const first = await createResidentInvitation(page);
+    const invitations = page.locator(".invitationList li");
+    assert.equal(await invitations.count(), 1);
+    await invitations.getByRole("button", { name: "View QR & link" }).click();
+    const dialog = page.getByRole("dialog", { name: "Share registration" });
+    await dialog
+      .getByRole("img", { name: "Resident invitation QR code" })
+      .waitFor();
+    assert.equal(
+      await dialog
+        .getByRole("link", { name: "Open resident invitation" })
+        .getAttribute("href"),
+      first,
+    );
+    await dialog.getByRole("button", { name: "Close form" }).click();
+    page.once("dialog", (confirmation) => confirmation.accept());
+    await invitations
+      .getByRole("button", { name: "Revoke", exact: true })
+      .click();
+    await invitations.getByText("Revoked", { exact: true }).waitFor();
+    const guest = await this.context.browser().newContext();
+    try {
+      const result = await guest.newPage();
+      await result.goto(first);
+      await result
+        .getByRole("heading", { name: "Invitation unavailable" })
+        .waitFor();
+      const next = await createResidentInvitation(page);
+      assert.notEqual(next, first);
+      await result.goto(next);
+      await result
+        .getByRole("heading", { name: "Join " + this.communityName })
+        .waitFor();
+      await invitations.getByText("Revoked", { exact: true }).waitFor();
+      assert.equal(await invitations.count(), 2);
+    } finally {
+      await guest.close();
+    }
+  },
+);
 Given(
   "I sign in with the local development administrator account",
   async function () {

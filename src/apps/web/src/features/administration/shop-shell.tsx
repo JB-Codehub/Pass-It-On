@@ -58,6 +58,14 @@ export function Shell({
 }) {
   const [q, setQ] = useState(""),
     [drawer, setDrawer] = useState(false);
+  const availableCommunities = data.communities.filter(
+    (c) => c.status === "ACTIVE" && (c.canManage || c.id === data.scope),
+  );
+  const selectedCommunity = availableCommunities.some(
+    (c) => c.id === data.scope,
+  )
+    ? (data.scope ?? "")
+    : "";
   const nav = (v: string) => {
     go(v);
     setDrawer(false);
@@ -111,23 +119,28 @@ export function Shell({
         </form>
         <div className="storeScope">
           <Icon name="community" />
-          <select
-            aria-label="Active community"
-            value={data.scope ?? ""}
-            onChange={(e) => changeCommunity(e.target.value)}
-          >
-            {!data.scope && <option value="">Choose community</option>}
-            {data.communities
-              .filter(
-                (c) =>
-                  (c.canManage && c.status !== "DRAFT") || c.id === data.scope,
-              )
-              .map((c) => (
+          {availableCommunities.length === 0 ? (
+            <span className="storeScopeEmpty" role="status">
+              No community
+            </span>
+          ) : (
+            <select
+              aria-label="Active community"
+              value={selectedCommunity}
+              onChange={(e) => changeCommunity(e.target.value)}
+            >
+              {!selectedCommunity && (
+                <option disabled value="">
+                  Choose community
+                </option>
+              )}
+              {availableCommunities.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-          </select>
+            </select>
+          )}
         </div>
         {data.canBuy && (
           <button

@@ -48,6 +48,41 @@ const scope = randomUUID(),
     priceType: "FREE",
     amount: "0",
   };
+test("AC-COM-FORM-01 rejects blank names, invalid slugs and invalid QR limits", () => {
+  const community = {
+    operation: "community",
+    name: " Test community ",
+    slug: "test-community",
+    city: "Dubai",
+  };
+  assert.equal(commands.parse(community).name, "Test community");
+  assert.equal(
+    commands.safeParse({ ...community, name: "   " }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({ ...community, slug: "Test community" }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({
+      operation: "invite",
+      communityId: scope,
+      maxUses: 0,
+      expiryDays: 7,
+    }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({
+      operation: "invite",
+      communityId: scope,
+      maxUses: 1,
+      expiryDays: 31,
+    }).success,
+    false,
+  );
+});
 test("AC-STAFF-SELL-01 listing commands do not accept staff provenance or an approval status", () => {
   const listing = { ...base, photo: "YWJj" };
   assert.equal(commands.safeParse(listing).success, true);

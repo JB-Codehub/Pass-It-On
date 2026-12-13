@@ -1019,6 +1019,15 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       );
 
       const staff = { cookie: platformCookie, csrf: platformCsrf };
+      await assert.rejects(
+        execute(staff, {
+          operation: "community",
+          name: "Duplicate",
+          slug: "a-draft-community",
+          city: "Dubai",
+        }),
+        (e) => e.status === 409 && /slug is already in use/.test(e.message),
+      );
       await db.query(
         "UPDATE communities SET post_approval='MANUAL' WHERE id=$1",
         [area.id],
@@ -1219,9 +1228,19 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         media: undefined,
         fields: { ...partial.fields, description: "Continued later." },
       });
-      const staffWorkingDraft = await execute(staff, { ...partial, id: randomUUID() });
-      assert.equal((await ops.composeDraft(staff.cookie, staffWorkingDraft.id, area.id)).version, 1);
-      await assert.rejects(ops.composeDraft(outsider.cookie, staffWorkingDraft.id, area.id), (e) => e.status === 403);
+      const staffWorkingDraft = await execute(staff, {
+        ...partial,
+        id: randomUUID(),
+      });
+      assert.equal(
+        (await ops.composeDraft(staff.cookie, staffWorkingDraft.id, area.id))
+          .version,
+        1,
+      );
+      await assert.rejects(
+        ops.composeDraft(outsider.cookie, staffWorkingDraft.id, area.id),
+        (e) => e.status === 403,
+      );
       assert.equal(updated.version, 2);
       assert.equal(
         (await ops.composeDraft(seller.cookie, workingId)).media[0].name,
