@@ -29,6 +29,7 @@ Feature: Residents share approved items in their community
     And both participants confirm free collection and see the completed transaction
     When the seller changes their profile image
     Then their new avatar survives a reload
+    And the seller can remove the photo and change their password
     When staff adds a cleared provider, a service offer and an announcement
     Then the neighbour sees the offer and announcement
     And the platform admin can grant scoped administration to the seller
@@ -41,6 +42,7 @@ Feature: Residents share approved items in their community
     When I save community settings and generate a scannable short invitation
     Then a new admin can activate their scoped account and sign in
     And that community admin can invite a second administrator to the same community
+    And a Super Admin can invite and activate another Super Admin without a community
 
   @AC-FRM-029-01 @AC-FRM-033-01 @AC-UX-15-02 @AC-UX-16-02 @AC-UX-33-02 @AC-UX-33-03 @AC-TXN-002
   Scenario: Report a missed pickup and release a separate disputed reservation

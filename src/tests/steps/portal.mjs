@@ -9,6 +9,64 @@ import pg from "pg";
 const photo = "src/tests/fixtures/uploads/listing/item-photo.webp";
 const other = "src/tests/fixtures/uploads/listing/item-photo.jpg";
 Then(
+  "a Super Admin can invite and activate another Super Admin without a community",
+  async function () {
+    const page = this.page;
+    await page.goto("/admin?view=admin");
+    await page.getByRole("button", { name: "Add admin", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Add administrator" });
+    await form.getByLabel("Role", { exact: true }).selectOption("SUPER_ADMIN");
+    assert.equal(
+      await form.getByLabel("Community", { exact: true }).count(),
+      0,
+    );
+    const name = "Synthetic Platform Delegate";
+    const phone = "+1202" + String(randomInt(1000000, 9999999));
+    const password = randomBytes(20).toString("hex");
+    await form.getByLabel("Full name").fill(name);
+    await form.getByLabel("Phone with country code").fill(phone);
+    await form
+      .getByRole("button", { name: "Add administrator", exact: true })
+      .click();
+    const activation = page.getByRole("link", {
+      name: "Open admin activation link",
+    });
+    await activation.waitFor();
+    const context = await this.context
+      .browser()
+      .newContext({ baseURL: process.env.PIO_WEB_URL });
+    this.extra ??= [];
+    this.extra.push(context);
+    const delegate = await context.newPage();
+    await delegate.goto(await activation.getAttribute("href"));
+    await delegate
+      .getByRole("heading", {
+        name: "Activate your admin account for Pass It On",
+      })
+      .waitFor();
+    await delegate.getByLabel("Phone number with country code").fill(phone);
+    await delegate
+      .getByLabel("Password (12 or more characters)", { exact: true })
+      .fill(password);
+    await delegate
+      .getByLabel("Confirm password", { exact: true })
+      .fill(password);
+    await delegate.getByRole("button", { name: "Activate account" }).click();
+    await delegate.waitForURL("**/login");
+    await delegate.getByLabel("Phone number").fill(phone);
+    await delegate.getByLabel("Password", { exact: true }).fill(password);
+    await delegate.getByRole("button", { name: "Sign in" }).click();
+    await delegate.getByRole("heading", { name: "Admin home" }).waitFor();
+    await delegate
+      .getByRole("button", { name: "Community", exact: true })
+      .first()
+      .click();
+    await delegate
+      .getByRole("button", { name: "Add community", exact: true })
+      .waitFor();
+  },
+);
+Then(
   "I can post an item in the admin composer without resident membership",
   async function () {
     const page = this.page;
@@ -348,17 +406,83 @@ Then("a guest cannot access its media", async function () {
 });
 When("the seller changes their profile image", async function () {
   await this.seller
+    .getByRole("link", { name: "My profile", exact: true })
+    .click();
+  await this.seller
+    .getByRole("heading", { name: "My profile", exact: true })
+    .waitFor();
+  await this.seller
     .getByLabel("Profile image", { exact: true })
     .setInputFiles(photo);
-  await this.seller.getByRole("button", { name: "Save photo" }).click();
   await this.seller
-    .getByRole("button", { name: "Save photo" })
-    .waitFor({ state: "hidden" });
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  await this.seller.getByText("Profile saved.", { exact: true }).waitFor();
 });
 Then("their new avatar survives a reload", async function () {
   await this.seller.reload();
-  await this.seller.getByAltText("Profile", { exact: true }).waitFor();
+  await this.seller
+    .getByRole("button", { name: "Remove photo", exact: true })
+    .waitFor();
+  await this.seller.getByRole("link", { name: "Back to Marketplace" }).click();
+  await this.seller
+    .getByRole("link", { name: "My profile", exact: true })
+    .locator("img")
+    .waitFor();
 });
+Then(
+  "the seller can remove the photo and change their password",
+  async function () {
+    const page = this.seller;
+    const credentials = this.residentCredentials["Synthetic Seller"];
+    const next = randomBytes(20).toString("hex");
+    await page.getByRole("link", { name: "My profile", exact: true }).click();
+    await page
+      .getByRole("heading", { name: "My profile", exact: true })
+      .waitFor();
+    const viewport = page.viewportSize();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
+      await page.screenshot({
+        path: "reports/portal/profile-" + width + ".png",
+      });
+    }
+    if (viewport) await page.setViewportSize(viewport);
+    await page.getByRole("button", { name: "Remove photo" }).click();
+    await page.getByLabel("Change password", { exact: true }).check();
+    await page
+      .getByLabel("Current password", { exact: true })
+      .fill(credentials.password);
+    await page.getByLabel("New password", { exact: true }).fill(next);
+    await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill("different-example-password");
+    await page
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
+    await page.getByText("Passwords must match.", { exact: true }).waitFor();
+    await page.getByLabel("Confirm password", { exact: true }).fill(next);
+    await page
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
+    await page
+      .getByText("Profile saved. Your other sessions were signed out.", {
+        exact: true,
+      })
+      .waitFor();
+    await page.getByRole("link", { name: "Back to Marketplace" }).click();
+    const avatar = page.getByRole("link", { name: "My profile", exact: true });
+    await avatar.waitFor();
+    assert.equal(await avatar.locator("img").count(), 0);
+    credentials.password = next;
+  },
+);
 When(
   "staff adds a cleared provider, a service offer and an announcement",
   async function () {

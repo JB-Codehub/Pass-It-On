@@ -79,3 +79,7 @@ A Super Admin can invite a platform administrator or an administrator for an act
 ## Staff-authored listings
 
 An active Community Admin may sell in a community they administer. A Super Admin may sell in any active community. Staff use their own identity and the shared composer. The server marks new staff listings and records automatic approval when submitted or revised. Existing resident listings retain their moderation rules. Buyers still need an approved community membership to start a conversation. Staff with no resident membership can participate only as the seller of their own staff listing, while their grant remains active.
+
+## Profile settings and QR lifecycle
+
+Authenticated users can update their own display name and profile photo. Password changes require the current password and a confirmed replacement, revoke other sessions, and are distinct from recovery. Eligible staff sessions are still required for staff password changes. The community QR lifecycle keeps revoked links in history, reopens the same token for a live invitation, and issues a distinct token on replacement.

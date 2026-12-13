@@ -13,6 +13,7 @@ import { OperationsController } from "../administration/operations.controller";
 import { OperationsService } from "../administration/operations.service";
 import { LoginService } from "./login.service";
 import { StaffPasskeys } from "./staff-passkeys";
+import { ProfileController, ProfileService } from "./profile.controller";
 import type { ServerResponse } from "node:http";
 import { RegistrationService } from "./registration.service";
 @Controller("auth")
@@ -56,12 +57,17 @@ class RegistrationController {
   }
 }
 @Module({
-  controllers: [RegistrationController, OperationsController],
+  controllers: [
+    RegistrationController,
+    OperationsController,
+    ProfileController,
+  ],
   providers: [
     RegistrationService,
     OperationsService,
     LoginService,
     StaffPasskeys,
+    ProfileService,
   ],
 })
 export class RegistrationModule {}

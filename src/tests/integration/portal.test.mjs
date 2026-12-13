@@ -4,7 +4,11 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { localUrl, migrate, seed } from "../../database/run.mjs";
-import { RegistrationService } from "../../apps/api/dist/modules/identity/registration.service.js";
+import {
+  derive,
+  RegistrationService,
+} from "../../apps/api/dist/modules/identity/registration.service.js";
+import { ProfileService } from "../../apps/api/dist/modules/identity/profile.controller.js";
 import { OperationsService } from "../../apps/api/dist/modules/administration/operations.service.js";
 import { seedAdmin } from "../../../scripts/seed-admin.mjs";
 import { StaffPasskeys } from "../../apps/api/dist/modules/identity/staff-passkeys.js";
@@ -117,6 +121,96 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         ],
       };
       const platform = new LoginService(registration);
+      const profileUser = await resident(area.id, "+12025550187");
+      const profiles = new ProfileService(registration);
+      const currentPassword = "synthetic-current-password";
+      const nextPassword = "synthetic-updated-password";
+      const salt = randomBytes(16).toString("hex");
+      const initialHash =
+        "scrypt-v1$" +
+        salt +
+        "$" +
+        (await derive(currentPassword, salt)).toString("hex");
+      await db.query("UPDATE users SET password_hash=$2 WHERE id=$1", [
+        profileUser.user,
+        initialHash,
+      ]);
+      const another = await platform.login(
+        { phone: "+12025550187", password: currentPassword },
+        "test",
+      );
+      const before = await profiles.get(profileUser.cookie);
+      assert.equal(Object.hasOwn(before, "password_hash"), false);
+      const profileChange = {
+        name: "Updated resident",
+        photo,
+        version: before.version,
+      };
+      await assert.rejects(
+        profiles.save(profileUser.cookie, "wrong-csrf", profileChange),
+        (e) => e.status === 403,
+      );
+      await assert.rejects(
+        profiles.save(profileUser.cookie, profileUser.csrf, {
+          ...profileChange,
+          passwordChange: {
+            current: "wrong",
+            next: nextPassword,
+            confirmation: nextPassword,
+          },
+        }),
+        (e) => e.status === 400,
+      );
+      assert.equal((await profiles.get(profileUser.cookie)).name, before.name);
+      const changed = await profiles.save(
+        profileUser.cookie,
+        profileUser.csrf,
+        profileChange,
+      );
+      assert.ok(changed.avatar);
+      await assert.rejects(
+        profiles.save(profileUser.cookie, profileUser.csrf, profileChange),
+        (e) => e.status === 409,
+      );
+      const removed = await profiles.save(
+        profileUser.cookie,
+        profileUser.csrf,
+        {
+          name: changed.name,
+          photo: null,
+          version: changed.version,
+          passwordChange: {
+            current: currentPassword,
+            next: nextPassword,
+            confirmation: nextPassword,
+          },
+        },
+      );
+      assert.equal(removed.avatar, null);
+      assert.equal(
+        (await profiles.get(profileUser.cookie)).name,
+        "Updated resident",
+      );
+      await assert.rejects(
+        profiles.get("pio_session=" + another.token),
+        (e) => e.status === 401,
+      );
+      await assert.rejects(
+        platform.login(
+          { phone: "+12025550187", password: currentPassword },
+          "test",
+        ),
+        (e) => e.status === 401,
+      );
+      assert.equal(
+        (
+          await platform.login(
+            { phone: "+12025550187", password: nextPassword },
+            "test",
+          )
+        ).redirect,
+        "/marketplace",
+      );
       const platformSession = await platform.login(
         { phone: "test.owner", password: fixturePassword },
         "test",
@@ -1020,7 +1114,7 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
 
       const staff = { cookie: platformCookie, csrf: platformCsrf };
       await assert.rejects(
-        execute(staff, {
+        ops.execute(staff.cookie, staff.csrf, randomUUID(), {
           operation: "community",
           name: "Duplicate",
           slug: "a-draft-community",
@@ -1424,6 +1518,27 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         (entry) =>
           entry.status === "ACTIVE" && entry.role === "COMMUNITY_ADMIN",
       );
+      const scopedCategory = await execute(outsider, {
+        operation: "suggest",
+        communityId: other.id,
+        name: "Scoped staff equipment",
+      });
+      const scopedTitle = "Post from a Community Admin";
+      const scopedPost = await execute(outsider, {
+        ...command,
+        communityId: other.id,
+        categoryId: scopedCategory.id,
+        title: scopedTitle,
+      });
+      assert.equal(
+        (
+          await ops.catalog(outsider.cookie, {
+            community: other.id,
+            q: scopedTitle,
+          })
+        ).items[0].id,
+        scopedPost.id,
+      );
       const suspend = {
         operation: "admin-status",
         communityId: other.id,
@@ -1434,6 +1549,15 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       };
       await assert.rejects(execute(outsider, suspend), (e) => e.status === 409);
       await execute(staff, suspend);
+      assert.equal(
+        (
+          await ops.catalog(outsider.cookie, {
+            community: other.id,
+            q: scopedTitle,
+          })
+        ).total,
+        0,
+      );
       await assert.rejects(execute(staff, suspend), (e) => e.status === 409);
       await assert.rejects(
         ops.view(outsider.cookie, "admin", other.id),

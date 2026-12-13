@@ -139,7 +139,6 @@ export default function AdminHome({
   return (
     <Shell
       data={data}
-      send={command}
       tab={tab}
       go={(name) => {
         setError("");

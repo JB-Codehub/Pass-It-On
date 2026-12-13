@@ -1,17 +1,18 @@
 # FRM-040 — Profile
-Status: Planned. Role: Resident. Read [form design](../02-design-system/FORM_DESIGN.md), [rules](../00-project/BUSINESS_RULES.md), [state](../01-architecture/STATE_MANAGEMENT.md).
+Roles: authenticated resident and staff. Read [form design](../02-design-system/FORM_DESIGN.md), [rules](../00-project/BUSINESS_RULES.md), [state](../01-architecture/STATE_MANAGEMENT.md).
 
 ## Field contract
 | Field | Control / requirement |
 |---|---|
 | `name` | required |
-| `email` | optional |
-| `avatar` | optional |
+| `photo` | optional JPEG, PNG or WebP. Save an explicit removal to clear the existing photo. |
 | `phone` | read-only |
-| `building/unit` | controlled membership change |
+| `passwordChange` | optional. Requires the current password, a different password of at least 12 characters and matching confirmation. |
 
 ## Workflow and data rules
 No direct phone replacement without recovery/verification policy; own profile only.
+
+Save applies the versioned update atomically. A password update signs out other sessions. Privileged staff password changes require an eligible staff session. Account recovery, privacy settings and membership changes remain separate workflows.
 Server derives actor/scope; system IDs, timestamps, audit and status transitions are not arbitrary editable inputs. Client validates required fields and conditional visibility; backend repeats validation and authorization. Use exact decimal strings for money and UTC instants. Hidden conditional values cleared.
 
 ## UI layout

@@ -7,6 +7,8 @@ All routes under `/api/v1`. Server session cookie; origin and CSRF protection fo
 | POST | /auth/login | phone,password | guest |
 | GET | /auth/me | none | authenticated |
 | POST | /auth/logout | none | authenticated |
+| GET | /profile | none | authenticated account owner |
+| POST | /profile | version, name, optional photo or explicit removal, optional current/new/confirmation password bundle | authenticated account owner with CSRF. Staff password changes require verified staff authentication. |
 | POST | /auth/passkey-register-options | password | authenticated |
 | POST | /auth/passkey-register-verify | challengeId,response,label | authenticated |
 | POST | /auth/passkey-options | phone | guest |

@@ -79,7 +79,7 @@ export class LoginService {
     } = await db.query(
       `INSERT INTO sessions(user_id,community_id,token_hash,csrf_token,auth_method,expires_at)
  SELECT u.id,(SELECT community_id FROM community_memberships WHERE user_id=u.id ORDER BY (status='APPROVED') DESC,created_at,id LIMIT 1),$2,$3,'PASSWORD',now()+interval '7 days'
- FROM users u WHERE u.id=$1 AND u.status='ACTIVE' AND u.password_hash=$4
+ FROM users u WHERE u.id=$1 AND u.status='ACTIVE' AND u.password_hash=$4 FOR SHARE OF u
  RETURNING expires_at,EXISTS(SELECT FROM user_role_assignments WHERE user_id=$1 AND role_code IN ('SUPER_ADMIN','COMMUNITY_ADMIN') AND revoked_at IS NULL AND suspended_at IS NULL) AS staff,
  (SELECT status FROM community_memberships WHERE user_id=$1 AND community_id=sessions.community_id) AS membership`,
       [user.id, digest(token), csrf, user.password_hash],

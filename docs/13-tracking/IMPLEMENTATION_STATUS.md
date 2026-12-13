@@ -1,8 +1,14 @@
 # Implementation status
 
+## Staff selling, community onboarding and profile
+
+Migration 017, scoped staff seller authorization, the shared Add post dialog, community QR replacement checks and the standalone account profile were verified locally. The combined run passed lint, typecheck, production build, 25 unit and isolated PostgreSQL tests, and 20 Cucumber scenarios with 90 browser steps. The [repository audit](../audit/REPOSITORY_AUDIT.md) records evidence, remaining release blockers and the remediation backlog.
+
 ## Administrator directory and invitation form
 
 The directory adds searchable profile cards, a role-aware invitation dialog, and community grant suspension, reactivation and revocation. The Admin and Users views preserve the selected page and community in the URL and share profile cards. Migration 016 supports versioned status changes and indexes session timestamps used for last sign-in. Super Admin status changes, resident lifecycle actions, and the wider moderation and audit work remain open.
+
+The Vercel demo runs commit `bf93f4d` with migrations 015 and 016 applied to the isolated demo database. Lint, typecheck, build, 22 unit and PostgreSQL integration tests, and 18 Cucumber scenarios with 80 Playwright steps passed locally. The hosted browser check verified Super Admin and Community Admin sign-in, scoped administrator activation, tenant approval, and the Post & Sell journey from a photo-backed draft through publication, Marketplace display and withdrawal. Production recovery and release verification remain pending.
 
 ## Admin scope and Global marketplace
 

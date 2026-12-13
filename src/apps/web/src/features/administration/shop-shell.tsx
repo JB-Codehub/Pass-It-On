@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { Avatar } from "../listings/portal-media";
-import type { Workspace, Send } from "../listings/portal-types";
+import Link from "next/link";
+import { ProfileFace } from "./profile-card";
+import type { Workspace } from "../listings/portal-types";
 export function Icon({ name }: { name: string }) {
   return (
     <Image
@@ -35,7 +36,6 @@ const groups = [
 ] as const;
 export function Shell({
   data,
-  send,
   tab,
   go,
   search,
@@ -46,7 +46,6 @@ export function Shell({
   messaging,
 }: {
   data: Workspace;
-  send: Send;
   tab: string;
   go: (v: string) => void;
   search: (q: string) => void;
@@ -152,7 +151,21 @@ export function Shell({
             <Icon name="notifications" />
           </button>
         )}
-        <Avatar data={data} send={send} />
+        <Link
+          className="headerProfile"
+          href={staff ? "/profile?from=admin" : "/profile"}
+          aria-label="My profile"
+          prefetch={false}
+        >
+          <ProfileFace
+            name={data.profile.name}
+            photo={
+              data.profile.avatar
+                ? "data:image/webp;base64," + data.profile.avatar
+                : null
+            }
+          />
+        </Link>
       </div>
       <div className="storeFrame">
         <aside

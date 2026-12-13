@@ -20,7 +20,7 @@ This registry records target pages and routes. Use the [screen gallery](14-scree
 | UX-16 | [TRANSACTIONS](pages/UX-16_TRANSACTIONS.md) | `/activity?tab=transactions` | Participant | Planned |
 | UX-17 | [COMMUNITY_SUPPORT](pages/UX-17_COMMUNITY_SUPPORT.md) | `/inbox/support` | Resident | Planned |
 | UX-18 | [NOTIFICATIONS](pages/UX-18_NOTIFICATIONS.md) | `/notifications` | Authenticated | Planned |
-| UX-19 | [PROFILE](pages/UX-19_PROFILE.md) | `/profile` | Resident | Planned |
+| UX-19 | [PROFILE](pages/UX-19_PROFILE.md) | `/profile` | Authenticated resident and staff | Own profile details, photo and password settings |
 | UX-20 | [OFFERS_SERVICES](pages/UX-20_OFFERS_SERVICES.md) | `/offers` | Approved resident | Starter source; partial/unverified |
 | UX-21 | [COMMUNITY_UPDATES](pages/UX-21_COMMUNITY_UPDATES.md) | `/community/updates` | Resident | Planned |
 | UX-22 | [GUIDELINES](pages/UX-22_GUIDELINES.md) | `/community/guidelines` | Resident | Planned |

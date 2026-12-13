@@ -100,6 +100,39 @@ body:has(.storefront) main {
   font-size: 13px;
   white-space: nowrap;
 }
+.headerProfile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+.headerProfile .directoryFace {
+  flex-basis: 42px;
+  width: 42px;
+  height: 42px;
+}
+.accountProfile {
+  width: min(100%, 34rem);
+  margin-inline: auto;
+}
+.accountProfileFields {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid #dedfd2;
+  padding: 1rem 0;
+  margin: 0;
+}
+.accountProfileFields > legend { padding-inline: 0 0.6rem; }
+.accountPhoto, .accountPasswordChoice {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.accountProfileFields .accountPasswordChoice input { width: 1.1rem; }
 .storeFrame {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);

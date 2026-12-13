@@ -1,8 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import Image from "next/image";
 import { Feedback } from "../feedback/feedback";
-import type { Workspace, Send } from "./portal-types";
 export type Upload = { name: string; kind: "image" | "video"; url: string };
 export function initials(name: string) {
   const words = name.trim().split(/\s+/);
@@ -106,52 +104,5 @@ export function UploadZone({
       </button>
       <Feedback>{error}</Feedback>
     </>
-  );
-}
-export function Avatar({ data, send }: { data: Workspace; send: Send }) {
-  const [picked, setPicked] = useState<Upload[]>([]);
-  const [saving, setSaving] = useState(false);
-  const src =
-    picked[0]?.url ??
-    (data.profile.avatar
-      ? "data:image/webp;base64," + data.profile.avatar
-      : null);
-  return (
-    <div className="avatarEditor">
-      <div className="avatarFace">
-        {src ? (
-          <Image src={src} alt="Profile" width={52} height={52} unoptimized />
-        ) : (
-          initials(data.profile.name)
-        )}
-        <UploadZone files={picked} onChange={setPicked} avatar />
-      </div>
-      {picked.length > 0 && (
-        <>
-          <button
-            disabled={saving}
-            onClick={async () => {
-              setSaving(true);
-              try {
-                if (
-                  await send({
-                    operation: "avatar",
-                    communityId: data.scope,
-                    version: data.profile.version,
-                    photo: picked[0].url.split(",")[1],
-                  })
-                )
-                  setPicked([]);
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            Save photo
-          </button>
-          <button onClick={() => setPicked([])}>Cancel</button>
-        </>
-      )}
-    </div>
   );
 }

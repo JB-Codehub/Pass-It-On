@@ -26,3 +26,6 @@ Every individual page/form specifies additional acceptance IDs. Expand traceabil
 | AC-GLOBAL-01 | `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` through Playwright | Passed locally |
 | AC-FRM-008 and AC-UX-48 (invite, role scope, directory and discard) | `src/tests/unit/portal.test.mjs`, `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` | Passed locally for the implemented flows |
 | AC-FRM-010 (Community Admin grants) | `src/tests/integration/portal.test.mjs` covers scoped suspension, reactivation, revocation and stale requests | Passed locally for Community Admin grants |
+| AC-STAFF-SELL-01–04 | `src/tests/unit/portal.test.mjs`, `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` | Staff scope, auto-approval, buyer contact, draft access and shared composer |
+| AC-COM-EMPTY-01, AC-COM-FORM-01, AC-COM-QR-01 | `src/tests/features/admin-login.feature`, `src/tests/unit/portal.test.mjs`, `src/tests/integration/portal.test.mjs` | Empty scope, draft activation, invalid and duplicate input, same QR on reopen, revoke and reissue |
+| AC-PROFILE-01–04 | `src/tests/unit/portal.test.mjs`, `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` | Profile validation, authorization, stale requests, password replacement and photo persistence/removal |

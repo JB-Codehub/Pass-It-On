@@ -3,13 +3,15 @@ const routes = new Set([
   "auth/login",
   "auth/register",
   "auth/me",
+  "profile",
   "conversations",
   "notifications",
   "favorites",
   "staff/device",
   "staff/device/options",
   "staff/device/verify",
-  "workspace","catalog",
+  "workspace",
+  "catalog",
   "auth/logout",
 ]);
 async function forward(
@@ -19,7 +21,11 @@ async function forward(
   const path = (await ctx.params).path.join("/");
   if (
     !routes.has(path) &&
-    !(req.method === "GET" && (/^media\/[a-f0-9-]{36}$/.test(path)||/^invitations\/[a-f0-9-]{36}\/share$/.test(path)))
+    !(
+      req.method === "GET" &&
+      (/^media\/[a-f0-9-]{36}$/.test(path) ||
+        /^invitations\/[a-f0-9-]{36}\/share$/.test(path))
+    )
   )
     return new Response(null, { status: 404 });
   const headers = new Headers();

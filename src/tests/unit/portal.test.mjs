@@ -4,6 +4,31 @@ import { randomUUID } from "node:crypto";
 import { commands } from "../../apps/api/dist/modules/administration/operations.schema.js";
 import { imageBytes } from "../../apps/api/dist/modules/listings/media.js";
 import { videoBytes } from "../../apps/api/dist/modules/listings/video.js";
+import { updateProfile } from "../../apps/api/dist/modules/identity/profile.schema.js";
+test("AC-PROFILE-02 validates profile version, optional photo removal and password confirmation", () => {
+  const profile = { name: " Demo User ", version: 1, photo: null };
+  const password = {
+    current: "old-password",
+    next: "new-synthetic-password",
+    confirmation: "new-synthetic-password",
+  };
+  assert.equal(updateProfile.parse(profile).name, "Demo User");
+  assert.equal(
+    updateProfile.safeParse({ ...profile, userId: randomUUID() }).success,
+    false,
+  );
+  assert.equal(
+    updateProfile.safeParse({
+      ...profile,
+      passwordChange: { ...password, confirmation: "different" },
+    }).success,
+    false,
+  );
+  assert.equal(
+    updateProfile.safeParse({ ...profile, passwordChange: password }).success,
+    true,
+  );
+});
 test("AC-FRM-008-02 requires a community only for Community Admin invitations", () => {
   const invite = {
     operation: "invite-admin",
