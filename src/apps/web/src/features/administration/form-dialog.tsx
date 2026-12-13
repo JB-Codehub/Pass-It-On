@@ -5,10 +5,12 @@ export function FormDialog({
   title,
   onClose,
   children,
+  closeOnBackdrop = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  closeOnBackdrop?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -24,6 +26,17 @@ export function FormDialog({
       ref={dialog}
       className="portalDialog"
       aria-labelledby={titleId}
+      onClick={(event) => {
+        if (!closeOnBackdrop || event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        )
+          onClose();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

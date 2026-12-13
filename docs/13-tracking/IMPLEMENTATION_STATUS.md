@@ -1,5 +1,9 @@
 # Implementation status
 
+## Administrator directory and invitation form
+
+The directory adds searchable profile cards, a role-aware invitation dialog, and community grant suspension, reactivation and revocation. The Admin and Users views preserve the selected page and community in the URL and share profile cards. Migration 016 supports versioned status changes and indexes session timestamps used for last sign-in. Super Admin status changes, resident lifecycle actions, and the wider moderation and audit work remain open.
+
 ## Admin scope and Global marketplace
 
 Implemented and verified locally. Super Admins can administer across communities. Community Admins retain scoped operations and can manage administrators and residents in their assigned communities. Sellers can opt published listings into a cross-community catalog for approved residents. Release approval and the hosted migration are pending. [Acceptance criteria and evidence](../audit/ADMIN_AND_GLOBAL_MARKETPLACE.md)

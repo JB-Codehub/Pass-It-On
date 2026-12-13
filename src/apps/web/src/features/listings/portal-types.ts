@@ -24,6 +24,8 @@ export type Review = {
   version: number;
   title?: string;
   resident_type?: string;
+  avatar?: string | null;
+  last_login?: string | null;
   building?: string;
   unit?: string;
 };
@@ -89,7 +91,23 @@ export interface Workspace {
     revoked_at: string | null;
     expired: boolean;
   }[];
-  administrators?: { id: string; name: string }[];
+  administrators?: {
+    id: string;
+    name: string;
+    avatar: string | null;
+    last_login: string | null;
+    community_id: string | null;
+    role: "SUPER_ADMIN" | "COMMUNITY_ADMIN";
+    version: number;
+    status:
+      | "ACTIVE"
+      | "INACTIVE"
+      | "SUSPENDED"
+      | "REVOKED"
+      | "INVITED"
+      | "EXPIRED";
+    self: boolean;
+  }[];
   providers?: {
     id: string;
     name: string;

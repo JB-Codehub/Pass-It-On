@@ -388,6 +388,9 @@ Then(
   "the platform admin can grant scoped administration to the seller",
   async function () {
     await this.page.getByRole("button", { name: "Admin", exact: true }).click();
+    await this.page
+      .getByRole("button", { name: "Add admin", exact: true })
+      .click();
     await this.page.getByLabel("Full name").fill("Synthetic Seller");
     await this.page
       .getByLabel("Phone with country code")
@@ -396,7 +399,7 @@ Then(
       .getByRole("button", { name: "Add administrator", exact: true })
       .click();
     await this.page
-      .getByText("Community admin access granted to this account.")
+      .getByText("Synthetic Seller was added as an administrator.")
       .waitFor();
     await this.seller.goto("/admin");
     await this.seller.getByRole("heading", { name: "Admin home" }).waitFor();
@@ -487,6 +490,24 @@ Then(
     const name = "Synthetic New Admin";
     const phone = "+1202" + String(randomInt(1000000, 9999999));
     const password = randomBytes(20).toString("hex");
+    await admin.getByRole("button", { name: "Add admin", exact: true }).click();
+    await admin.getByLabel("Role", { exact: true }).selectOption("SUPER_ADMIN");
+    await admin
+      .getByLabel("Community", { exact: true })
+      .waitFor({ state: "hidden" });
+    await admin
+      .getByLabel("Role", { exact: true })
+      .selectOption("COMMUNITY_ADMIN");
+    await admin.getByLabel("Full name").fill("Unsaved administrator");
+    await admin.keyboard.press("Escape");
+    await admin
+      .getByRole("heading", { name: "Discard unsaved changes?" })
+      .waitFor();
+    await admin.getByRole("button", { name: "Keep editing" }).click();
+    assert.equal(
+      await admin.getByLabel("Full name").inputValue(),
+      "Unsaved administrator",
+    );
     await admin.getByLabel("Full name").fill(name);
     await admin.getByLabel("Phone with country code").fill(phone);
     await admin.getByRole("button", { name: "Add administrator" }).click();
@@ -494,6 +515,14 @@ Then(
       name: "Open admin activation link",
     });
     await invite.waitFor();
+    const directorySearch = admin.getByRole("search", {
+      name: "Administrator directory",
+    });
+    await directorySearch.getByRole("searchbox").fill(name);
+    await directorySearch
+      .getByRole("button", { name: "Search", exact: true })
+      .click();
+    await admin.getByRole("heading", { name, exact: true }).waitFor();
     const context = await this.context
       .browser()
       .newContext({ baseURL: process.env.PIO_WEB_URL });
@@ -544,9 +573,21 @@ Then(
   "that community admin can invite a second administrator to the same community",
   async function () {
     const admin = this.scopedAdmin;
+    await admin.getByRole("button", { name: "Add admin", exact: true }).click();
     assert.equal(
-      await admin.getByLabel("Community", { exact: true }).inputValue(),
+      await admin
+        .getByLabel("Community", { exact: true })
+        .locator("option:checked")
+        .textContent(),
       this.communityName,
+    );
+    assert.equal(
+      await admin
+        .getByLabel("Role", { exact: true })
+        .locator("option")
+        .allTextContents()
+        .then((items) => items.join()),
+      "Community Admin",
     );
     await admin.getByLabel("Full name").fill("Synthetic Scoped Delegate");
     await admin

@@ -23,6 +23,7 @@ import type { Workspace, Product, Send } from "../listings/portal-types";
 import { CommunityInvitations } from "./community-invitations";
 import { FormDialog } from "./form-dialog";
 import { CommunityPanel } from "./community-panel";
+import { ProfileCard, ProfileSearch } from "./profile-card";
 export default function AdminHome({
   data,
   resident = false,
@@ -46,6 +47,16 @@ export default function AdminHome({
   const community = data.communities.find((c) => c.id === data.scope);
   const isDraft = community?.status === "DRAFT";
   const [searches, setSearches] = useState<Record<string, number>>({});
+  const [userQuery, setUserQuery] = useState("");
+  const visibleMembers = data.members.filter((member) =>
+    [
+      member.name,
+      member.resident_type,
+      member.status,
+      member.building,
+      member.unit,
+    ].some((value) => value?.toLowerCase().includes(userQuery)),
+  );
   const [chat, setChat] = useState({
     id: "",
     mode: "Chat" as "Chat" | "Appointment" | "Reservation",
@@ -134,6 +145,12 @@ export default function AdminHome({
         setError("");
         if (name === "Deal oversight") {
           router.push("/admin/deals");
+          return;
+        }
+        if (name === "Admin" || name === "Users") {
+          const params = new URLSearchParams({ view: name.toLowerCase() });
+          if (data.scope) params.set("community", data.scope);
+          router.push("/admin?" + params);
           return;
         }
         setTab(name);
@@ -373,10 +390,14 @@ export default function AdminHome({
                     >
                       Community settings
                     </button>
-                    {!isDraft && data.platform && (
+                    {!isDraft && community?.canManage && (
                       <button
                         className="outlineAction"
-                        onClick={() => setTab("Admin")}
+                        onClick={() =>
+                          router.push(
+                            "/admin?view=admin&add=1&community=" + data.scope,
+                          )
+                        }
                       >
                         <Icon name="add" /> Add administrator
                       </button>
@@ -488,6 +509,11 @@ export default function AdminHome({
         {tab === "Users" && !resident && (
           <section>
             <h1>Users</h1>
+            <ProfileSearch
+              label="Resident directory"
+              placeholder="Search by name, status or unit…"
+              onSearch={setUserQuery}
+            />
             {data.stats && (
               <div className="communityStats">
                 <div>
@@ -515,37 +541,51 @@ export default function AdminHome({
                     ? "Pending approval"
                     : status[0] + status.slice(1).toLowerCase()}
                 </h2>
-                {data.members
-                  .filter((m) => m.status === status)
-                  .map((m) => (
-                    <div className="demoRow" key={m.id}>
-                      <Icon name="profile" />
-                      <div>
-                        <strong>{m.name}</strong>
-                        <small>
-                          {[m.resident_type, m.building, m.unit]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                      </div>
-                      {status === "PENDING" && (
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            command({
-                              operation: "approve-member",
-                              communityId: data.scope,
-                              id: m.id,
-                              version: m.version,
-                            })
-                          }
-                        >
-                          Approve
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                {!data.members.some((m) => m.status === status) && (
+                <div className="directoryGrid">
+                  {visibleMembers
+                    .filter((m) => m.status === status)
+                    .map((m) => (
+                      <ProfileCard
+                        key={m.id}
+                        name={m.name}
+                        photo={
+                          m.avatar
+                            ? "data:image/webp;base64," + m.avatar
+                            : undefined
+                        }
+                        detail={[m.resident_type, m.building, m.unit]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        active={status === "APPROVED"}
+                        status={
+                          status === "PENDING"
+                            ? "Pending approval"
+                            : status === "APPROVED"
+                              ? "Active"
+                              : "Inactive"
+                        }
+                        lastLogin={m.last_login}
+                        action={
+                          status === "PENDING" && (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                command({
+                                  operation: "approve-member",
+                                  communityId: data.scope,
+                                  id: m.id,
+                                  version: m.version,
+                                })
+                              }
+                            >
+                              Approve
+                            </button>
+                          )
+                        }
+                      />
+                    ))}
+                </div>
+                {!visibleMembers.some((m) => m.status === status) && (
                   <p>No residents in this group.</p>
                 )}
               </section>
@@ -553,10 +593,7 @@ export default function AdminHome({
           </section>
         )}
         {tab === "Admin" && !resident && (
-          <section>
-            <h1>Admin</h1>
-            <CommunityPanel data={data} send={command} />
-          </section>
+          <CommunityPanel data={data} send={command} initialAdd={initialAdd} />
         )}
         {tab === "Community" && (
           <>{resident && <CommunitySummary details={data.details} />}</>

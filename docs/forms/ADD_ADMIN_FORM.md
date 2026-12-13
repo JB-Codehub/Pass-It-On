@@ -1,16 +1,19 @@
 # FRM-008 — Add Admin
-Status: Starter source exists; unverified; target may exceed code. Role: Super Admin. Read [form design](../02-design-system/FORM_DESIGN.md), [rules](../00-project/BUSINESS_RULES.md), [state](../01-architecture/STATE_MANAGEMENT.md).
+Roles: Super Admin and Community Admin. Read [form design](../02-design-system/FORM_DESIGN.md), [rules](../00-project/BUSINESS_RULES.md), [state](../01-architecture/STATE_MANAGEMENT.md).
 
 ## Field contract
 | Field | Control / requirement |
 |---|---|
 | `name` | text required for new identity |
 | `phone` | tel required |
-| `role` | select approved scoped roles required |
-| `communityId` | authorized selector required |
+| `role` | Super Admin can choose either role. Community Admin can choose Community Admin only. |
+| `communityId` | Select an authorized active community for a Community Admin invitation. |
+| `photo` | Optional JPEG, PNG or WebP profile photo for a new identity. Existing accounts keep their profile photo. |
 
 ## Workflow and data rules
 Reuse existing identity or issue one-time staff activation link; no password on behalf of another user; list role grant.
+
+Open the form from the directory header. Confirm before discarding changes. After the server commits, show the administrator’s name and any newly issued activation link.
 Server derives actor/scope; system IDs, timestamps, audit and status transitions are not arbitrary editable inputs. Client validates required fields and conditional visibility; backend repeats validation and authorization. Use exact decimal strings for money and UTC instants. Hidden conditional values cleared.
 
 ## UI layout

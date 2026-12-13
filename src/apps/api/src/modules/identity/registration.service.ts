@@ -38,14 +38,16 @@ export function derive(password: string, salt: string) {
     ),
   );
 }
-const eligible = `FROM invitations i JOIN communities c ON c.id=i.community_id
+const eligible = `FROM invitations i LEFT JOIN communities c ON c.id=i.community_id
  WHERE i.token_hash=$1 AND i.revoked_at IS NULL
  AND (i.kind='RESIDENT' OR EXISTS(SELECT FROM user_role_assignments r JOIN users u ON u.id=r.user_id
  WHERE r.user_id=i.created_by AND (r.role_code='SUPER_ADMIN' OR
    (r.role_code='COMMUNITY_ADMIN' AND r.community_id=i.community_id))
    AND r.revoked_at IS NULL AND r.suspended_at IS NULL AND u.status='ACTIVE'
  FOR SHARE OF r,u))
- AND i.expires_at>clock_timestamp() AND c.status='ACTIVE'`;
+ AND i.expires_at>clock_timestamp()
+ AND ((i.kind='STAFF' AND i.community_id IS NULL) OR EXISTS(
+ SELECT FROM communities active WHERE active.id=i.community_id AND active.status='ACTIVE' FOR SHARE OF active))`;
 
 @Injectable()
 export class RegistrationService implements OnModuleDestroy {
@@ -64,7 +66,9 @@ export class RegistrationService implements OnModuleDestroy {
   async inspect(token: unknown) {
     if (!invitationToken.safeParse(token).success) throw unavailable();
     const result = await this.db.query(
-      "SELECT c.name,i.kind " + eligible + " AND i.use_count<i.max_uses",
+      "SELECT COALESCE(c.name,'Pass It On') AS name,i.kind " +
+        eligible +
+        " AND i.use_count<i.max_uses",
       [digest(token as string)],
     );
     if (!result.rowCount) throw unavailable();
@@ -93,7 +97,7 @@ export class RegistrationService implements OnModuleDestroy {
       } = await client.query(
         "SELECT i.id,i.community_id,i.use_count,i.max_uses,i.kind,i.user_id,c.member_approval " +
           eligible +
-          " FOR UPDATE OF i FOR SHARE OF c",
+          " FOR UPDATE OF i",
         [digest(token)],
       );
       if (!invite) throw unavailable();
@@ -147,12 +151,18 @@ export class RegistrationService implements OnModuleDestroy {
         );
       if (invite.kind === "STAFF") {
         await client.query(
-          "INSERT INTO user_role_assignments(user_id,role_code,community_id,assigned_by) SELECT $1,'COMMUNITY_ADMIN',community_id,created_by FROM invitations WHERE id=$2",
+          "INSERT INTO user_role_assignments(user_id,role_code,community_id,assigned_by) SELECT $1,CASE WHEN community_id IS NULL THEN 'SUPER_ADMIN' ELSE 'COMMUNITY_ADMIN' END,community_id,created_by FROM invitations WHERE id=$2",
           [user.id, invite.id],
         );
         await client.query(
-          "INSERT INTO audit_logs(actor_id,community_id,action,resource_id) VALUES($1,$2,'ACTIVATE_COMMUNITY_ADMIN',$1)",
-          [user.id, invite.community_id],
+          "INSERT INTO audit_logs(actor_id,community_id,action,resource_id) VALUES($1,$2,$3,$1)",
+          [
+            user.id,
+            invite.community_id,
+            invite.community_id
+              ? "ACTIVATE_COMMUNITY_ADMIN"
+              : "ACTIVATE_SUPER_ADMIN",
+          ],
         );
       } else
         await client.query(

@@ -4,6 +4,39 @@ import { randomUUID } from "node:crypto";
 import { commands } from "../../apps/api/dist/modules/administration/operations.schema.js";
 import { imageBytes } from "../../apps/api/dist/modules/listings/media.js";
 import { videoBytes } from "../../apps/api/dist/modules/listings/video.js";
+test("AC-FRM-008-02 requires a community only for Community Admin invitations", () => {
+  const invite = {
+    operation: "invite-admin",
+    name: "Synthetic staff",
+    phone: "+12025550198",
+    tokenHash: "a".repeat(64),
+  };
+  assert.equal(
+    commands.parse({ ...invite, communityId: randomUUID() }).role,
+    "COMMUNITY_ADMIN",
+  );
+  assert.equal(
+    commands.safeParse({ ...invite, communityId: null, role: "SUPER_ADMIN" })
+      .success,
+    true,
+  );
+  assert.equal(
+    commands.safeParse({
+      ...invite,
+      communityId: randomUUID(),
+      role: "SUPER_ADMIN",
+    }).success,
+    false,
+  );
+  assert.equal(
+    commands.safeParse({
+      ...invite,
+      communityId: null,
+      role: "COMMUNITY_ADMIN",
+    }).success,
+    false,
+  );
+});
 const scope = randomUUID(),
   base = {
     operation: "submit",

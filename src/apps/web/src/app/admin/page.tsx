@@ -30,6 +30,8 @@ export default async function Admin({
         view
           ? {
               community: "Community",
+              admin: "Admin",
+              users: "Users",
               providers: "Providers",
               services: "Services",
               announcements: "Announcements",

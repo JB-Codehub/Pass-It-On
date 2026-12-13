@@ -1276,9 +1276,96 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       );
       await execute(outsider, { ...invite, communityId: other.id });
       assert.equal((await registration.inspect(token)).staff, true);
-      await db.query(
-        "UPDATE user_role_assignments SET revoked_at=now() WHERE user_id=$1 AND community_id=$2",
-        [outsider.user, other.id],
+      const platformToken = randomBytes(16).toString("base64url");
+      const platformInvite = {
+        ...invite,
+        phone: "+12025550197",
+        communityId: null,
+        role: "SUPER_ADMIN",
+        tokenHash: digest(platformToken),
+        photo,
+      };
+      await assert.rejects(
+        execute(outsider, platformInvite),
+        (e) => e.status === 403,
+      );
+      const pendingPlatformAdmin = await execute(staff, platformInvite);
+      const pendingCard = (
+        await ops.view(staff.cookie, "admin", area.id)
+      ).administrators.find((entry) => entry.id === pendingPlatformAdmin.id);
+      assert.equal(pendingCard.status, "INVITED");
+      assert.equal(pendingCard.role, "SUPER_ADMIN");
+      assert.ok(pendingCard.avatar);
+      assert.equal(pendingCard.last_login, null);
+      assert.equal(
+        (
+          await ops.view(outsider.cookie, "admin", other.id)
+        ).administrators.some((entry) => entry.role === "SUPER_ADMIN"),
+        false,
+      );
+      assert.equal(
+        (await registration.inspect(platformToken)).community,
+        "Pass It On",
+      );
+      const password = "synthetic-staff-password";
+      await registration.register(
+        {
+          name: invite.name,
+          phone: platformInvite.phone,
+          token: platformToken,
+          password,
+          confirmPassword: password,
+          residentType: "TENANT",
+          building: "Demo",
+          unit: "Demo",
+        },
+        randomUUID(),
+      );
+      assert.equal(
+        (
+          await db.query(
+            "SELECT r.role_code FROM user_role_assignments r JOIN users u ON u.id=r.user_id WHERE u.phone=$1",
+            [platformInvite.phone],
+          )
+        ).rows[0].role_code,
+        "SUPER_ADMIN",
+      );
+
+      const scopedAssignment = (
+        await ops.view(staff.cookie, "admin", other.id)
+      ).administrators.find(
+        (entry) =>
+          entry.status === "ACTIVE" && entry.role === "COMMUNITY_ADMIN",
+      );
+      const suspend = {
+        operation: "admin-status",
+        communityId: other.id,
+        id: scopedAssignment.id,
+        status: "SUSPENDED",
+        expectedStatus: "ACTIVE",
+        version: scopedAssignment.version,
+      };
+      await assert.rejects(execute(outsider, suspend), (e) => e.status === 409);
+      await execute(staff, suspend);
+      await assert.rejects(execute(staff, suspend), (e) => e.status === 409);
+      await assert.rejects(
+        ops.view(outsider.cookie, "admin", other.id),
+        (e) => e.status === 403,
+      );
+      await execute(staff, {
+        ...suspend,
+        version: suspend.version + 1,
+        status: "ACTIVE",
+        expectedStatus: "SUSPENDED",
+      });
+      await execute(staff, {
+        ...suspend,
+        version: suspend.version + 2,
+        status: "REVOKED",
+      });
+      await assert.rejects(
+        ops.view(outsider.cookie, "admin", other.id),
+        (e) => e.status === 403,
       );
       await assert.rejects(
         registration.inspect(token),

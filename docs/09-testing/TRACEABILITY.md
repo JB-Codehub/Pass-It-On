@@ -24,3 +24,5 @@ Every individual page/form specifies additional acceptance IDs. Expand traceabil
 |---|---|---|
 | AC-ADM-SCOPE-01 | `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` through Playwright | Passed locally |
 | AC-GLOBAL-01 | `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` through Playwright | Passed locally |
+| AC-FRM-008 and AC-UX-48 (invite, role scope, directory and discard) | `src/tests/unit/portal.test.mjs`, `src/tests/integration/portal.test.mjs`, `src/tests/features/portal.feature` | Passed locally for the implemented flows |
+| AC-FRM-010 (Community Admin grants) | `src/tests/integration/portal.test.mjs` covers scoped suspension, reactivation, revocation and stale requests | Passed locally for Community Admin grants |

@@ -71,3 +71,7 @@ The owner approved a one-time reset of `passiton` and `passiton_demo` and suppli
 Super Admin can administer any community. Community Admins may add Community Admins and manage residents in the communities where they have an active grant. Existing scoped duties continue. An unused staff invitation stops working if the issuer loses the authority to invite.
 
 An approved seller may opt in to Global marketplace from Post & Sell. Existing listings remain community-only. Approved residents can browse published opt-in listings from active communities, including their listing media. Guest and pending resident access remain restricted. Cross-community browsing does not change saved items, chat, reservation, or appointment permissions.
+
+## Administrator invitations and access changes
+
+A Super Admin can invite a platform administrator or an administrator for an active community. A Community Admin can invite only a Community Admin for an active community they manage. The invitation's server-side scope determines the grant. Staff set their own passwords, and existing accounts retain their profile details. Versioned status actions apply to Community Admin grants. The directory displays the latest recorded authenticated session as the last sign-in.

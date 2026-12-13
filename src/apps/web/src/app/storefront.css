@@ -1555,3 +1555,200 @@ a.communityCard:hover {
   .postToast { animation: none; }
   .calendarDays > button { transition: none; }
 }
+
+.directoryHeader,
+.directorySearch,
+.directoryPhoto,
+.directoryToast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.directoryHeader {
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.directoryHeader h1,
+.directoryToast p {
+  margin: 0;
+}
+
+.directoryHeader button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.directorySearch {
+  max-width: 34rem;
+}
+
+.directorySearch label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  padding-inline: 0.75rem;
+  border: 1px solid #cbcec3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.directorySearch label:focus-within {
+  outline: 2px solid #24523d;
+  outline-offset: 2px;
+}
+
+.directorySearch input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+.directoryCount {
+  font-size: 0.875rem;
+  margin-block: 1rem;
+}
+
+.directoryGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.directoryCard {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border: 1px solid #dfdfd2;
+  border-radius: 1rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.directoryCard h3,
+.directoryCard p {
+  margin: 0;
+}
+
+.directoryFace {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e2ecdf;
+  color: #1c4837;
+  font-weight: 700;
+}
+
+.directoryFace img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.directoryStatus {
+  padding: 0.125rem 0.5rem;
+  border-radius: 1rem;
+  background: #f0ebe2;
+  color: #554635;
+  font-size: 0.75rem;
+}
+
+.directoryStatus[data-active="true"] {
+  background: #def0e4;
+  color: #194c36;
+}
+
+.directoryActions summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+
+.directoryActions button {
+  margin-top: 0.375rem;
+}
+
+.directoryForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.directoryForm label {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.directoryForm .formActions,
+.directoryPhoto,
+.directoryForm > p {
+  grid-column: 1 / -1;
+}
+
+.directoryPhoto small {
+  display: block;
+}
+
+.directoryToast {
+  position: fixed;
+  z-index: 10;
+  right: 1rem;
+  bottom: max(5rem, env(safe-area-inset-bottom));
+  flex-wrap: wrap;
+  max-width: min(30rem, calc(100vw - 2rem));
+  padding: 0.875rem;
+  border: 1px solid #bdd0bd;
+  border-radius: 0.875rem;
+  background: #eef8ef;
+  color: #1b422e;
+  box-shadow: 0 6px 24px #11291f20;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portalDialog[open], .directoryToast {
+    animation: directory-enter 200ms ease-out both;
+  }
+  .portalDialog[open]::backdrop {
+    animation: directory-backdrop 200ms ease-out both;
+  }
+}
+
+@keyframes directory-enter {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes directory-backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 1250px) {
+  .directoryGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 850px) {
+  .directoryGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .directoryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .directoryForm { grid-template-columns: 1fr; }
+}

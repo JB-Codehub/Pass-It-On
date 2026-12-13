@@ -118,12 +118,27 @@ export const commands = z
       })
       .strict(),
     versioned.extend({ operation: z.literal("submit-draft") }).strict(),
-    scope
-      .extend({
+    z
+      .strictObject({
         operation: z.literal("invite-admin"),
+        communityId: z.uuid().nullable(),
+        role: z
+          .enum(["SUPER_ADMIN", "COMMUNITY_ADMIN"])
+          .default("COMMUNITY_ADMIN"),
         name: text(100),
         phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
         tokenHash: z.string().regex(/^[a-f0-9]{64}$/),
+        photo: z.string().min(4).max(4194304).optional(),
+      })
+      .refine(
+        (data) => (data.role === "SUPER_ADMIN") === (data.communityId === null),
+        { path: ["communityId"] },
+      ),
+    versioned
+      .extend({
+        operation: z.literal("admin-status"),
+        status: z.enum(["ACTIVE", "SUSPENDED", "REVOKED"]),
+        expectedStatus: z.enum(["ACTIVE", "SUSPENDED"]),
       })
       .strict(),
     scope

@@ -1,6 +1,38 @@
 import type { PoolClient } from "pg";
 import { ConflictException } from "@nestjs/common";
 import type { Command } from "./operations.schema";
+export async function administratorDirectory(
+  db: PoolClient,
+  actor: string,
+  scope: string | null,
+  platform: boolean,
+) {
+  return (
+    await db.query(
+      `SELECT entry.id,entry.community_id,entry.role,COALESCE(entry.version,0) AS version,
+            CASE WHEN entry.status='ACTIVE' AND u.status<>'ACTIVE' THEN 'INACTIVE' ELSE entry.status END AS status,u.name,
+            encode(u.avatar,'base64') AS avatar,u.id=$1 AS self,
+            (SELECT s.created_at FROM sessions s WHERE s.user_id=u.id ORDER BY s.created_at DESC LIMIT 1) AS last_login
+       FROM (
+         SELECT r.id,r.user_id,r.community_id,r.role_code AS role,r.version,
+                CASE WHEN r.revoked_at IS NOT NULL THEN 'REVOKED' WHEN r.suspended_at IS NOT NULL THEN 'SUSPENDED' ELSE 'ACTIVE' END AS status
+           FROM user_role_assignments r
+          WHERE (r.role_code='COMMUNITY_ADMIN' AND r.community_id=$2)
+             OR (r.role_code='SUPER_ADMIN' AND $3::boolean)
+         UNION ALL
+         (SELECT DISTINCT ON (i.user_id,i.community_id) i.id,i.user_id,i.community_id,
+                CASE WHEN i.community_id IS NULL THEN 'SUPER_ADMIN' ELSE 'COMMUNITY_ADMIN' END,
+                NULL::integer,
+                CASE WHEN i.revoked_at IS NOT NULL OR i.expires_at<=now() THEN 'EXPIRED' ELSE 'INVITED' END
+           FROM invitations i JOIN users invited ON invited.id=i.user_id AND invited.status='INVITED'
+          WHERE i.kind='STAFF' AND i.use_count=0 AND (i.community_id=$2 OR (i.community_id IS NULL AND $3::boolean))
+          ORDER BY i.user_id,i.community_id,i.expires_at DESC,i.id)
+       ) entry JOIN users u ON u.id=entry.user_id
+      ORDER BY u.name,entry.status,entry.id`,
+      [actor, scope, platform],
+    )
+  ).rows;
+}
 export async function communityData(
   db: PoolClient,
   scope: string,
@@ -26,14 +58,6 @@ export async function communityData(
       [scope, staff],
     )
   ).rows;
-  const administrators = staff
-    ? (
-        await db.query(
-          "SELECT r.id,u.name FROM user_role_assignments r JOIN users u ON u.id=r.user_id WHERE r.community_id=$1 AND r.role_code='COMMUNITY_ADMIN' AND r.revoked_at IS NULL AND r.suspended_at IS NULL AND u.status='ACTIVE' ORDER BY u.name",
-          [scope],
-        )
-      ).rows
-    : [];
   const {
     rows: [details],
   } = await db.query(
@@ -65,7 +89,6 @@ export async function communityData(
     providers,
     offers,
     announcements,
-    administrators,
     details,
     stats,
     invitations,

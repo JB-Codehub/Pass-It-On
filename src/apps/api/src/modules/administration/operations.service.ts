@@ -30,7 +30,11 @@ import {
 import type { PoolClient } from "pg";
 import { imageBytes } from "../listings/media";
 import { videoBytes } from "../listings/video";
-import { communityData, changeCommunity } from "./community-data";
+import {
+  administratorDirectory,
+  communityData,
+  changeCommunity,
+} from "./community-data";
 import { z } from "zod";
 import { RegistrationService } from "../identity/registration.service";
 import { digest, sessionHash } from "../identity/login.service";
@@ -190,7 +194,23 @@ export class OperationsService {
         })),
         scope: scope ?? null,
       };
-      if (!scope) return { ...base, members: [], categories: [], items: [] };
+      if (!scope)
+        return {
+          ...base,
+          members: [],
+          categories: [],
+          items: [],
+          ...(admin
+            ? {
+                administrators: await administratorDirectory(
+                  db,
+                  a.id,
+                  null,
+                  a.platform,
+                ),
+              }
+            : {}),
+        };
       if (
         !z.uuid().safeParse(scope).success ||
         !communities.some((c) => c.id === scope) ||
@@ -202,7 +222,10 @@ export class OperationsService {
       const members = admin
         ? (
             await db.query(
-              "SELECT m.id,m.version,u.name,m.building,m.unit,m.status,m.resident_type FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=$1 ORDER BY (m.status='PENDING') DESC,m.created_at DESC LIMIT 100",
+              `SELECT m.id,m.version,u.name,m.building,m.unit,m.status,m.resident_type,encode(u.avatar,'base64') AS avatar,
+                (SELECT s.created_at FROM sessions s WHERE s.user_id=u.id ORDER BY s.created_at DESC LIMIT 1) AS last_login
+               FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=$1
+               ORDER BY (m.status='PENDING') DESC,m.created_at DESC LIMIT 100`,
               [scope],
             )
           ).rows
@@ -251,6 +274,16 @@ export class OperationsService {
               )
             ).rows,
         ...(await communityData(db, scope, admin)),
+        ...(admin
+          ? {
+              administrators: await administratorDirectory(
+                db,
+                a.id,
+                scope,
+                a.platform,
+              ),
+            }
+          : {}),
       };
     });
   }
@@ -325,9 +358,14 @@ export class OperationsService {
         cmd.operation === "avatar"
           ? "profile"
           : "communityId" in cmd
-            ? cmd.communityId
+            ? (cmd.communityId ?? "platform")
             : "platform";
       if (cmd.operation === "community") {
+        if (!a.platform) throw deny();
+      } else if (
+        cmd.operation === "invite-admin" &&
+        cmd.role === "SUPER_ADMIN"
+      ) {
         if (!a.platform) throw deny();
       } else if (cmd.operation !== "avatar") {
         const resident =
@@ -383,7 +421,11 @@ export class OperationsService {
         "INSERT INTO audit_logs(actor_id,community_id,action,resource_id) VALUES($1,$2,$3,$4)",
         [
           a.id,
-          scope === "profile" ? null : scope === "platform" ? id : scope,
+          cmd.operation === "community"
+            ? id
+            : ["profile", "platform"].includes(scope)
+              ? null
+              : scope,
           cmd.operation,
           id,
         ],
@@ -544,19 +586,20 @@ export class OperationsService {
         return cmd.id;
       }
       case "invite-admin": {
+        const avatar = cmd.photo ? await imageBytes(cmd.photo, 192) : null;
         const {
           rows: [target],
         } = await db.query(
-          "INSERT INTO users(name,phone,status) VALUES($1,$2,'INVITED') ON CONFLICT(phone) DO UPDATE SET name=users.name RETURNING id,status,password_hash IS NOT NULL AS activated",
-          [cmd.name, cmd.phone],
+          "INSERT INTO users(name,phone,status,avatar) VALUES($1,$2,'INVITED',$3) ON CONFLICT(phone) DO UPDATE SET name=users.name RETURNING id,status,password_hash IS NOT NULL AS activated",
+          [cmd.name, cmd.phone, avatar],
         );
         if (target.status === "ACTIVE" && target.activated) {
           const {
             rows: [grant],
           } = await db.query(
-            `INSERT INTO user_role_assignments(user_id,community_id,role_code,assigned_by)
-            VALUES($1,$2,'COMMUNITY_ADMIN',$3) ON CONFLICT(user_id,role_code,community_id)
-            WHERE community_id IS NOT NULL AND revoked_at IS NULL DO UPDATE SET user_id=excluded.user_id RETURNING id,suspended_at`,
+            cmd.role === "SUPER_ADMIN"
+              ? `INSERT INTO user_role_assignments(user_id,community_id,role_code,assigned_by) VALUES($1,$2,'SUPER_ADMIN',$3) ON CONFLICT(user_id,role_code) WHERE community_id IS NULL AND revoked_at IS NULL DO UPDATE SET user_id=excluded.user_id RETURNING id,suspended_at`
+              : `INSERT INTO user_role_assignments(user_id,community_id,role_code,assigned_by) VALUES($1,$2,'COMMUNITY_ADMIN',$3) ON CONFLICT(user_id,role_code,community_id) WHERE community_id IS NOT NULL AND revoked_at IS NULL DO UPDATE SET user_id=excluded.user_id RETURNING id,suspended_at`,
             [target.id, cmd.communityId, a.id],
           );
           if (grant.suspended_at)
@@ -575,6 +618,24 @@ export class OperationsService {
             [target.id, cmd.communityId, cmd.tokenHash, a.id],
           )
         ).rows[0].id;
+      }
+      case "admin-status": {
+        const change = await db.query(
+          `UPDATE user_role_assignments SET suspended_at=CASE WHEN $3='ACTIVE' THEN NULL WHEN $3='SUSPENDED' THEN now() ELSE suspended_at END,
+           revoked_at=CASE WHEN $3='REVOKED' THEN now() ELSE NULL END,version=version+1
+           WHERE id=$1 AND community_id=$2 AND role_code='COMMUNITY_ADMIN' AND user_id<>$5 AND revoked_at IS NULL AND version=$6
+           AND (suspended_at IS NULL)=($4='ACTIVE') AND $3<>$4`,
+          [
+            cmd.id,
+            cmd.communityId,
+            cmd.status,
+            cmd.expectedStatus,
+            a.id,
+            cmd.version,
+          ],
+        );
+        if (!change.rowCount) throw conflict();
+        return cmd.id;
       }
       case "approve-member": {
         const r = await db.query(
