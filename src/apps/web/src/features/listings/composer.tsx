@@ -461,7 +461,9 @@ export function Composer({
               {isSubmitting
                 ? "Submitting…"
                 : existing?.status === "PUBLISHED"
-                  ? "Save changes"
+                  ? modal
+                    ? "Save changes"
+                    : "Save changes for review"
                   : "Submit post"}
             </button>
           </div>
