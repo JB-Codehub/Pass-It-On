@@ -6,7 +6,13 @@ import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { PasswordField } from "./password-field";
 import { Feedback } from "../feedback/feedback";
-export function LoginForm({ returnTo }: { returnTo?: string }) {
+export function LoginForm({
+  returnTo,
+  notificationReturn,
+}: {
+  returnTo?: string;
+  notificationReturn?: string;
+}) {
   const router = useRouter();
   const {
     register,
@@ -64,6 +70,16 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
                 return;
               }
               const { redirect } = await r.json();
+              if (notificationReturn) {
+                router.replace(
+                  redirect === "/staff-security"
+                    ? redirect +
+                        "?returnTo=" +
+                        encodeURIComponent(notificationReturn)
+                    : notificationReturn,
+                );
+                return;
+              }
               router.replace(
                 redirect === "/marketplace" && returnTo ? returnTo : redirect,
               );

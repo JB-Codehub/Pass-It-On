@@ -164,7 +164,7 @@ export class RegistrationService implements OnModuleDestroy {
               : "ACTIVATE_SUPER_ADMIN",
           ],
         );
-      } else
+      } else {
         await client.query(
           `INSERT INTO community_memberships(community_id,user_id,resident_type,building,unit,status) VALUES($1,$2,$3,$4,$5,$6)`,
           [
@@ -179,6 +179,14 @@ export class RegistrationService implements OnModuleDestroy {
               : "PENDING",
           ],
         );
+        await client.query(
+          `INSERT INTO notification_events(community_id,user_id,kind,target,event_key)
+           SELECT community_id,user_id,'membership',id,'membership-approved:'||id||':'||version
+           FROM community_memberships WHERE community_id=$1 AND user_id=$2 AND status='APPROVED'
+           ON CONFLICT DO NOTHING`,
+          [invite.community_id, user.id],
+        );
+      }
       const {
         rows: [session],
       } = await client.query(

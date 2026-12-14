@@ -41,6 +41,8 @@ const dataTables = [
   "notification_preferences",
   "notification_reads",
   "passkeys",
+  "push_delivery",
+  "push_subscriptions",
   "saved_listings",
   "services",
   "sessions",

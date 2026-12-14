@@ -44,6 +44,7 @@ export function Shell({
   children,
   staff,
   messaging,
+  unread = 0,
 }: {
   data: Workspace;
   tab: string;
@@ -54,6 +55,7 @@ export function Shell({
   children: React.ReactNode;
   staff: boolean;
   messaging: boolean;
+  unread?: number;
 }) {
   const [q, setQ] = useState(""),
     [drawer, setDrawer] = useState(false);
@@ -141,7 +143,7 @@ export function Shell({
             </select>
           )}
         </div>
-        {data.canBuy && (
+        {data.canPost && (
           <button
             className="topNotifications"
             aria-label="Notifications"
@@ -149,6 +151,11 @@ export function Shell({
             onClick={() => nav("Notifications")}
           >
             <Icon name="notifications" />
+            {unread > 0 && (
+              <span className="notificationBadge" aria-hidden="true">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
           </button>
         )}
         <Link

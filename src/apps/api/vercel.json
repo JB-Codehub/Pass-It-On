@@ -1,1 +1,10 @@
-{ "git": { "deploymentEnabled": false } }
+{
+  "git": { "deploymentEnabled": false },
+  "schedules": {
+    "push-delivery": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/v1/notifications/deliver",
+      "requestMethod": "GET"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -83,7 +83,13 @@ type InboxData = {
   reservations: Reservation[];
 };
 type Mode = "Chat" | "Appointment" | "Reservation" | "Transactions";
-type Props = { data: Workspace; send: Send; threadId: string; mode: Mode };
+type Props = {
+  data: Workspace;
+  send: Send;
+  threadId: string;
+  mode: Mode;
+  onActive?: (id: string) => void;
+};
 export function Inbox(props: Props) {
   const [client] = useState(() => new QueryClient());
   return (
@@ -92,10 +98,20 @@ export function Inbox(props: Props) {
     </QueryClientProvider>
   );
 }
-function ConversationView({ data, send, threadId, mode: initialMode }: Props) {
+function ConversationView({
+  data,
+  send,
+  threadId,
+  mode: initialMode,
+  onActive,
+}: Props) {
   const [active, select] = useState(threadId),
     [mode, setMode] = useState<Mode>(initialMode),
     [busy, setBusy] = useState(false);
+  useEffect(() => {
+    onActive?.(active);
+    return () => onActive?.("");
+  }, [active, onActive]);
   const result = useQuery<InboxData>({
     queryKey: ["conversations", data.scope],
     refetchInterval: 5000,

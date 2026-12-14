@@ -11,3 +11,6 @@ Define actor, resource scope, valid prior and target states, required fields, tr
 
 ## Tests and completion
 Positive lifecycle, negative validation, unauthorized/cross-scope, duplicate/stale request and rollback/concurrency where relevant. Map acceptance IDs to unit, integration and Cucumber+Playwright tests; run reports; review UI and code manually. See [traceability](../../09-testing/TRACEABILITY.md). Do not mark unimplemented features complete.
+
+## Web Push and notification center
+See the [notification tests and deployment notes](../../09-testing/PUSH_NOTIFICATION_TEST_REPORT.md).

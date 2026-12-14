@@ -108,7 +108,13 @@ Then(
 async function resident(world, name, href) {
   const context = await world.context
     .browser()
-    .newContext({ baseURL: process.env.PIO_WEB_URL });
+    .newContext({
+      baseURL: process.env.PIO_WEB_URL,
+      ...(process.env.PIO_SANDBOX_VIDEO && {
+        viewport: { width: 1280, height: 800 },
+        recordVideo: { dir: process.env.PIO_SANDBOX_VIDEO, size: { width: 1280, height: 800 } },
+      }),
+    });
   world.extra ??= [];
   world.extra.push(context);
   const page = await context.newPage();
@@ -507,7 +513,7 @@ When(
       .getByLabel("Provider", { exact: true })
       .selectOption({ label: "Synthetic Repairs" });
     await p
-      .getByLabel("Service category")
+      .getByLabel("Service category", { exact: true })
       .selectOption({ label: "Household exchanges" });
     await p.getByRole("button", { name: "Save draft" }).click();
     await p.getByText("DRAFT", { exact: true }).waitFor();
@@ -593,10 +599,29 @@ Then(
       .filter({ hasText: "Demo reading lamp" })
       .waitFor();
     await p.getByRole("button", { name: "My community", exact: true }).click();
+    const categorySearch = p.getByRole("searchbox", { name: "Search categories", exact: true });
+    await categorySearch.fill("no such category");
+    await p.getByRole("button", { name: "All categories", exact: true }).waitFor();
+    await categorySearch.clear();
     await p.getByRole("button", { name: "Fair", exact: true }).click();
     await p.getByText("No matching items in this community.").waitFor();
   },
 );
+
+Then("the public landing page shows only the global listing preview", async function () {
+  const guest = await this.context.browser().newContext({ baseURL: process.env.PIO_WEB_URL });
+  try {
+    const page = await guest.newPage();
+    const response = await page.goto("/#marketplace");
+    assert.equal(response.status(), 200);
+    const section = page.locator("#marketplace");
+    await section.getByRole("heading", { name: "Demo reading lamp" }).waitFor();
+    assert.equal(await section.getByRole("heading", { name: "Synthetic staff lamp" }).count(), 0);
+    assert(await section.getByRole("listitem").count() <= 20);
+  } finally {
+    await guest.close();
+  }
+});
 
 When(
   "I save community settings and generate a scannable short invitation",

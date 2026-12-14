@@ -100,6 +100,14 @@ body:has(.storefront) main {
   font-size: 13px;
   white-space: nowrap;
 }
+.categorySearch { flex:0 0 10rem; max-width:10rem; }
+.categoryPicker { display:grid; gap:.35rem; }
+.topNotifications { position:relative; }
+.notificationBadge { position:absolute; top:0; right:0; min-width:1.25rem; padding:0 .15rem; border-radius:1rem; background:#8f3927; color:white; font-size:.72rem; line-height:1.25rem; }
+.notificationFilters,.notificationActions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.notificationFilters { margin-bottom:1rem; }
+.notificationRow { flex-wrap:wrap; }
+.demoRow[data-highlighted="true"] { outline:2px solid #24523d; outline-offset:2px; }
 .headerProfile {
   display: inline-flex;
   align-items: center;

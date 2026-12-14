@@ -20,6 +20,7 @@ Feature: Residents share approved items in their community
     And an edit of the published listing returns to review
     Then the neighbour can search and filter the approved listing
     And a resident from another community can view the opt-in listing in Global marketplace
+    And the public landing page shows only the global listing preview
     And the neighbour can browse its photos and play its private video
     And the neighbour can save, reopen and remove a listing
     And a guest cannot access its media

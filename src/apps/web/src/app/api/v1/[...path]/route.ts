@@ -6,6 +6,7 @@ const routes = new Set([
   "profile",
   "conversations",
   "notifications",
+  "notifications/device",
   "favorites",
   "staff/device",
   "staff/device/options",

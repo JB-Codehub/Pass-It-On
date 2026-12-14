@@ -3,6 +3,7 @@ import { Feedback } from "../feedback/feedback";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Icon } from "./shop-shell";
+import { CategorySelect } from "../listings/category-select";
 import type { Workspace, CommunitySettings } from "../listings/portal-types";
 
 type Fields = {
@@ -181,19 +182,13 @@ export function CommunityForm({
       </label>
       {postApproval === "HYBRID" && (
         <>
-          <label>
-            Auto-publish category
-            <select required {...register("category")}>
-              <option value="">Choose a category</option>
-              {data.categories
-                .filter((c) => c.status === "ACTIVE")
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <CategorySelect
+            label="Auto-publish category"
+            hint="Choose a category"
+            categories={data.categories}
+            registration={register("category")}
+            initial={details?.auto_category_id ?? ""}
+          />
           <label>
             Auto-publish up to AED
             <input

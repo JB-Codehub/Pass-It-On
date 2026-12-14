@@ -91,6 +91,9 @@ try {
           "src/tests/features/*.feature",
           "--import",
           "src/tests/steps/*.mjs",
+          ...(process.env.PIO_SANDBOX_VIDEO
+            ? ["--name", "Moderate, publish and browse a listing with photos and video"]
+            : []),
         ],
   );
   const [code] = await once(task, "exit");

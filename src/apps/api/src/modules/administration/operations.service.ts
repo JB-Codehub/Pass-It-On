@@ -3,7 +3,13 @@ import {
   notifications,
   markNotification,
   notifyConversation,
+  notifyListing,
+  notifyAnnouncement,
+  historyQuery,
+  notificationEligible,
 } from "./notifications";
+import { changeDevice, deviceAction, drainPush, vapid } from "./push-delivery";
+import { waitUntil } from "@vercel/functions";
 import { randomUUID } from "node:crypto";
 import {
   invitationShareToken,
@@ -43,6 +49,7 @@ import { commands, Command } from "./operations.schema";
 
 interface Actor {
   id: string;
+  session: string;
   csrf: string;
   platform: boolean;
   grants: string[];
@@ -56,6 +63,18 @@ const conflict = () =>
 @Injectable()
 export class OperationsService {
   constructor(private readonly registration: RegistrationService) {}
+  async publicListings() {
+    const { rows } = await this.registration.db.query(
+      `SELECT l.id,l.title,l.condition,l.price_type,l.price_amount::text,c.name AS category
+       FROM listings l
+       JOIN categories c ON c.id=l.category_id AND c.community_id=l.community_id
+       JOIN communities cm ON cm.id=l.community_id
+       WHERE l.status='PUBLISHED' AND c.status='ACTIVE' AND cm.status='ACTIVE'
+         AND ${globalMarketplaceAccess}
+       ORDER BY l.created_at DESC,l.id DESC LIMIT 20`,
+    );
+    return { items: rows };
+  }
   private async transaction<T>(callback: (db: PoolClient) => Promise<T>) {
     const db = await this.registration.db.connect();
     try {
@@ -76,7 +95,7 @@ export class OperationsService {
     const {
       rows: [s],
     } = await db.query(
-      `SELECT u.id,s.csrf_token,s.auth_method,s.community_id FROM sessions s JOIN users u ON u.id=s.user_id
+      `SELECT u.id,s.id AS session,s.csrf_token,s.auth_method,s.community_id FROM sessions s JOIN users u ON u.id=s.user_id
  WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND u.status='ACTIVE' FOR SHARE OF s,u`,
       [sessionHash(cookie)],
     );
@@ -92,6 +111,7 @@ export class OperationsService {
     );
     return {
       id: s.id,
+      session: s.session,
       csrf: s.csrf_token,
       resident: memberships.rows[0]?.community_id ?? null,
       platform: staff && roles.rows.some((r) => r.role_code === "SUPER_ADMIN"),
@@ -130,12 +150,83 @@ export class OperationsService {
       };
     });
   }
-  async notifications(cookie: string) {
+  async notifications(
+    cookie: string,
+    raw: {
+      community?: string;
+      open?: string;
+      kind?: string;
+      tab?: string;
+      before?: string;
+      beforeId?: string;
+    } = {},
+  ) {
+    const query = historyQuery.safeParse(raw);
+    if (
+      !query.success ||
+      (raw.community !== undefined &&
+        !z.uuid().safeParse(raw.community).success) ||
+      (raw.open !== undefined && !z.uuid().safeParse(raw.open).success)
+    )
+      throw new BadRequestException("Invalid notification filters.");
     return this.transaction(async (db) => {
       const actor = await this.actor(db, cookie);
-      if (!actor.resident) throw deny();
-      return notifications(db, actor.resident, actor.id);
+      const scope = raw.community ?? actor.resident;
+      if (raw.open) {
+        const {
+          rows: [event],
+        } = await db.query(
+          `SELECT e.id,e.kind,e.target,e.community_id FROM notification_events e
+           WHERE e.user_id=$1 AND e.id=$2 AND e.deleted_at IS NULL AND ${notificationEligible}
+           AND (e.community_id=$3 OR $4::boolean OR e.community_id=ANY($5::uuid[]))`,
+          [actor.id, raw.open, actor.resident, actor.platform, actor.grants],
+        );
+        if (!event) throw deny();
+        return { event, staff: actor.resident !== event.community_id };
+      }
+      if (!scope || (actor.resident !== scope && !canManage(actor, scope)))
+        throw deny();
+      return {
+        ...(await notifications(
+          db,
+          scope,
+          actor.id,
+          query.data,
+          actor.session,
+        )),
+        publicKey: vapid()?.publicKey ?? null,
+      };
     });
+  }
+  async notificationDevice(cookie: string, csrf: string, raw: unknown) {
+    const parsed = deviceAction.safeParse(raw);
+    if (!parsed.success)
+      throw new BadRequestException("Invalid push subscription settings.");
+    return this.transaction(async (db) => {
+      const actor = await this.actor(db, cookie);
+      if (!csrf || actor.csrf !== csrf) throw deny();
+      if (parsed.data.action === "enable" && !vapid())
+        throw new ConflictException("Push notifications are not configured.");
+      if (parsed.data.action === "enable") {
+        await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+          "push:" + actor.id,
+        ]);
+        const live = await db.query(
+          "SELECT count(*)::int AS total FROM push_subscriptions p JOIN sessions s ON s.id=p.session_id WHERE p.user_id=$1 AND p.endpoint<>$2 AND p.disabled_at IS NULL AND s.revoked_at IS NULL AND s.expires_at>now()",
+          [actor.id, parsed.data.endpoint],
+        );
+        if (live.rows[0].total >= 20)
+          throw new ConflictException(
+            "Remove a registered device before adding another.",
+          );
+      }
+      const id = await changeDevice(db, actor.id, actor.session, parsed.data);
+      if (!id) throw deny();
+      return { id };
+    });
+  }
+  deliverNotifications() {
+    return drainPush(this.registration.db, true);
   }
   async conversations(cookie: string, requested?: string) {
     if (requested !== undefined && !z.uuid().safeParse(requested).success)
@@ -394,7 +485,7 @@ export class OperationsService {
     if (!parsed.success || !z.uuid().safeParse(key).success)
       throw new BadRequestException("Check the fields and try again.");
     const cmd = parsed.data;
-    return this.transaction(async (db) => {
+    const completed = await this.transaction(async (db) => {
       const a = await this.actor(db, cookie);
       if (!csrf || a.csrf !== csrf) throw deny();
       const scope =
@@ -412,12 +503,12 @@ export class OperationsService {
         if (!a.platform) throw deny();
       } else if (cmd.operation !== "avatar") {
         const resident =
-          cmd.operation === "start-chat" ||
-          cmd.operation === "set-saved-item" ||
-          cmd.operation === "read-notification" ||
-          cmd.operation === "notification-settings";
+          cmd.operation === "start-chat" || cmd.operation === "set-saved-item";
         const seller =
           isCoordination(cmd) ||
+          cmd.operation === "read-notification" ||
+          cmd.operation === "notification-state" ||
+          cmd.operation === "notification-settings" ||
           cmd.operation === "suggest" ||
           cmd.operation === "submit" ||
           cmd.operation === "save-compose-draft" ||
@@ -462,6 +553,41 @@ export class OperationsService {
         return prior.result;
       }
       const id = await this.apply(db, a, cmd);
+      if (
+        cmd.operation === "announce" ||
+        cmd.operation === "announcement-status"
+      )
+        await notifyAnnouncement(db, id);
+      if (
+        [
+          "submit",
+          "submit-draft",
+          "edit-listing",
+          "publish",
+          "reject-post",
+        ].includes(cmd.operation)
+      )
+        await notifyListing(db, id);
+      if (cmd.operation === "approve-member")
+        await db.query(
+          `INSERT INTO notification_events(community_id,user_id,kind,target,event_key)
+         SELECT community_id,user_id,'membership',id,'membership-approved:'||id||':'||version FROM community_memberships WHERE id=$1 ON CONFLICT DO NOTHING`,
+          [id],
+        );
+      if (
+        cmd.operation === "open-handover-dispute" ||
+        (cmd.operation === "review-handover-dispute" &&
+          cmd.decision === "ESCALATE")
+      )
+        await db.query(
+          `INSERT INTO notification_events(community_id,user_id,kind,target,event_key)
+         SELECT t.community_id,r.user_id,'escalation',h.id,'deal:'||h.id||':'||d.status
+         FROM listing_deal_disputes d JOIN listing_reservations h ON h.id=d.reservation_id JOIN listing_conversations t ON t.id=h.conversation_id
+         JOIN user_role_assignments r ON ((d.status='OPEN' AND r.role_code='COMMUNITY_ADMIN' AND r.community_id=t.community_id) OR (d.status='ESCALATED' AND r.role_code='SUPER_ADMIN'))
+         WHERE h.id=$1 AND r.revoked_at IS NULL AND r.suspended_at IS NULL AND r.user_id NOT IN(t.buyer_id,t.seller_id)
+         ON CONFLICT DO NOTHING`,
+          [id],
+        );
       await db.query(
         "INSERT INTO audit_logs(actor_id,community_id,action,resource_id) VALUES($1,$2,$3,$4)",
         [
@@ -498,6 +624,27 @@ export class OperationsService {
       ]);
       return result;
     });
+    if (
+      vapid() &&
+      (isCoordination(cmd) ||
+        [
+          "announce",
+          "announcement-status",
+          "submit",
+          "submit-draft",
+          "edit-listing",
+          "publish",
+          "reject-post",
+          "approve-member",
+          "review-handover-dispute",
+        ].includes(cmd.operation))
+    ) {
+      const dispatch = drainPush(this.registration.db).catch(() => {
+        console.warn("Scheduled Web Push delivery must retry.");
+      });
+      if (process.env.VERCEL) waitUntil(dispatch);
+    }
+    return completed;
   }
   private async apply(db: PoolClient, a: Actor, cmd: Command): Promise<string> {
     if (isCoordination(cmd)) {
@@ -513,9 +660,20 @@ export class OperationsService {
             ? "chat"
             : cmd.operation.includes("appointment")
               ? "appointments"
-              : "reservations";
+              : cmd.operation === "confirm-handover"
+                ? "transaction"
+                : "reservations";
         await notifyConversation(db, id, a.id, kind);
       }
+      if (cmd.operation === "confirm-handover")
+        await db.query(
+          `INSERT INTO notification_events(community_id,user_id,kind,target,event_key)
+           SELECT t.community_id,$2,'transaction',t.id,'transaction-completed:'||h.id
+           FROM listing_conversations t JOIN listing_reservations h ON h.conversation_id=t.id
+           JOIN listing_transactions x ON x.reservation_id=h.id
+           WHERE t.id=$1 AND h.id=$3 ON CONFLICT DO NOTHING`,
+          [id, a.id, cmd.reservationId],
+        );
       if (cmd.operation === "open-handover-dispute") return cmd.reservationId;
       if (cmd.operation === "report-missed-appointment")
         return cmd.appointmentId;
@@ -747,6 +905,17 @@ export class OperationsService {
       case "read-notification": {
         await markNotification(db, cmd.communityId, a.id, cmd.id, cmd.kind);
         return cmd.id;
+      }
+      case "notification-state": {
+        await markNotification(
+          db,
+          cmd.communityId,
+          a.id,
+          cmd.id ?? null,
+          null,
+          cmd.action,
+        );
+        return cmd.id ?? cmd.communityId;
       }
       case "notification-settings": {
         await db.query(

@@ -64,8 +64,12 @@ export default async function DealOversight({
       ) : (
         <>
           <p>
-            Review handover disputes in your authorized communities and
-            escalated cases assigned to platform administrators.
+            Review problems that buyers or sellers report during a handover.
+          </p>
+          <p>
+            Open a case to read the report and relevant messages. Community
+            Admins can release a reservation or escalate the dispute. Super
+            Admins can review escalated cases.
           </p>
           {!cases.length ? (
             <p className="shopEmpty">No handover disputes to review.</p>

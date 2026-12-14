@@ -1221,7 +1221,7 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       const saved = await execute(staff, { ...announcement, draft: true });
       assert.equal(
         (await ops.notifications(buyer.cookie)).items.some(
-          (n) => n.id === saved.id,
+          (n) => n.target === saved.id,
         ),
         false,
       );
@@ -1233,22 +1233,22 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       });
       assert.equal(
         (await ops.notifications(outsider.cookie)).items.some(
-          (n) => n.id === saved.id,
+          (n) => n.target === saved.id,
         ),
         false,
       );
       const alert = (await ops.notifications(buyer.cookie)).items.find(
-        (n) => n.id === saved.id,
+        (n) => n.target === saved.id,
       );
       assert.equal(alert.read, false);
       await execute(buyer, {
         operation: "read-notification",
-        id: saved.id,
+        id: alert.id,
         kind: "announcement",
       });
       assert.equal(
         (await ops.notifications(buyer.cookie)).items.find(
-          (n) => n.id === saved.id,
+          (n) => n.target === saved.id,
         ).read,
         true,
       );
@@ -1261,13 +1261,13 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
       });
       assert.equal(
         (await ops.notifications(buyer.cookie)).items.some(
-          (n) => n.id === saved.id,
+          (n) => n.target === saved.id,
         ),
         false,
       );
       assert.equal(
         (await ops.notifications(seller.cookie)).items.some(
-          (n) => n.id === saved.id,
+          (n) => n.target === saved.id,
         ),
         true,
       );
@@ -1391,6 +1391,7 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         [global.id],
       );
       assert.equal((await ops.catalog(outsider.cookie, otherQuery)).total, 0);
+      assert(!(await ops.publicListings()).items.some((item) => item.id === global.id));
       await assert.rejects(
         ops.media(outsider.cookie, globalMedia.id),
         (e) => e.status === 403,
@@ -1419,6 +1420,16 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         (await ops.media(outsider.cookie, globalMedia.id)).content_type,
         "image/webp",
       );
+      const guestPreview = (await ops.publicListings()).items.find((item) => item.id === global.id);
+      assert.deepEqual(Object.keys(guestPreview).sort(), ["category", "condition", "id", "price_amount", "price_type", "title"]);
+      const copies = await db.query(
+        `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,global_marketplace)
+         SELECT community_id,seller_id,category_id,'Public test item '||n,description,condition,price_type,price_amount,'PUBLISHED',true
+         FROM listings CROSS JOIN generate_series(1,21) n WHERE id=$1 RETURNING id`,
+        [global.id],
+      );
+      assert.equal((await ops.publicListings()).items.length, 20);
+      await db.query("DELETE FROM listings WHERE id=ANY($1::uuid[])", [copies.rows.map((item) => item.id)]);
       await assert.rejects(
         execute(outsider, {
           operation: "start-chat",
@@ -1443,6 +1454,7 @@ test("AC-LST-001 / FRM-040: uploads, scoped media, command retry and revocation"
         version: 2,
       });
       assert.equal((await ops.catalog(outsider.cookie, otherQuery)).total, 0);
+      assert(!(await ops.publicListings()).items.some((item) => item.id === global.id));
 
       const token = randomBytes(16).toString("base64url");
       const invite = {

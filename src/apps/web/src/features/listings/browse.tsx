@@ -74,6 +74,7 @@ type BrowseProps = {
 function Results({ data, query, popular, search, contact, send }: BrowseProps) {
   const client = useQueryClient();
   const [category, setCategory] = useState(""),
+    [categoryQuery, setCategoryQuery] = useState(""),
     [audience, setAudience] = useState<"community" | "global">("community"),
     [condition, setCondition] = useState(""),
     [price, setPrice] = useState(""),
@@ -240,10 +241,24 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
         </div>
       )}
       <div className="categoryStrip scrollChips" aria-label="Categories">
+        <input
+          className="categorySearch"
+          type="search"
+          aria-label="Search categories"
+          placeholder="Search categories…"
+          value={categoryQuery}
+          onChange={(event) => setCategoryQuery(event.target.value)}
+        />
         {[
           "",
           ...data.categories
-            .filter((c) => c.status === "ACTIVE")
+            .filter(
+              (c) =>
+                c.status === "ACTIVE" &&
+                c.name
+                  .toLowerCase()
+                  .includes(categoryQuery.trim().toLowerCase()),
+            )
             .map((c) => c.name),
         ].map((c) => (
           <button
@@ -251,6 +266,7 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
             aria-pressed={c === category}
             onClick={() => {
               setCategory(c);
+              if (!c) setCategoryQuery("");
               setPage(1);
             }}
           >

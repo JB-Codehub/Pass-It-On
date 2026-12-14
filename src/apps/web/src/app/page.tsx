@@ -2,7 +2,7 @@ import "../features/landing/landing.css";
 import { CinematicNav } from "../features/landing/components/CinematicNav";
 import { HeroSection } from "../features/landing/components/HeroSection";
 import { BrandStatement } from "../features/landing/components/BrandStatement";
-import { MarketplacePreview } from "../features/landing/components/MarketplacePreview";
+import { MarketplacePreview, type PublicListing } from "../features/landing/components/MarketplacePreview";
 import { SecondLifeJourney } from "../features/landing/components/SecondLifeJourney";
 import { TrustSection } from "../features/landing/components/TrustSection";
 import { InteractiveDemo } from "../features/landing/components/InteractiveDemo";
@@ -13,7 +13,21 @@ import { OnboardingSection } from "../features/landing/components/OnboardingSect
 import { FinalCtaFooter } from "../features/landing/components/FinalCtaFooter";
 import { LandingSession } from "../features/landing/session";
 
-export default function IndexPage() {
+async function publicListings(): Promise<PublicListing[] | null> {
+  const origin = process.env.PIO_API_ORIGIN ?? "http://127.0.0.1:3002";
+  try {
+    const response = await fetch(new URL("/api/v1/catalog/public", origin), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+    });
+    return response.ok ? (await response.json()).items : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function IndexPage() {
+  const products = await publicListings();
   return (
     <div className="pio-landing min-h-screen">
       <a
@@ -29,7 +43,7 @@ export default function IndexPage() {
         <main id="content" tabIndex={-1}>
           <HeroSection />
           <BrandStatement />
-          <MarketplacePreview />
+          <MarketplacePreview products={products} />
           <SecondLifeJourney />
           <TrustSection />
           <InteractiveDemo />

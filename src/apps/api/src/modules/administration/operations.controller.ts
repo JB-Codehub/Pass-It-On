@@ -18,6 +18,7 @@ import {
   Req,
 } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { OperationsService } from "./operations.service";
 import { LoginService } from "../identity/login.service";
 function checkOrigin(origin: string) {
@@ -105,6 +106,11 @@ export class OperationsController {
   ) {
     return this.operations.catalog(cookie, query);
   }
+  @Get("catalog/public")
+  @Header("Cache-Control", "no-store")
+  publicListings() {
+    return this.operations.publicListings();
+  }
   @Get("invitations/:id/share")
   @Header("Cache-Control", "private, no-store")
   shareInvitation(@Headers("cookie") cookie: string, @Param("id") id: string) {
@@ -117,8 +123,36 @@ export class OperationsController {
   }
   @Get("notifications")
   @Header("Cache-Control", "private, no-store")
-  notifications(@Headers("cookie") cookie: string) {
-    return this.operations.notifications(cookie);
+  notifications(
+    @Headers("cookie") cookie: string,
+    @Query() query: Record<string, string>,
+  ) {
+    return this.operations.notifications(cookie, query);
+  }
+  @Post("notifications/device")
+  @Header("Cache-Control", "private, no-store")
+  notificationDevice(
+    @Headers("cookie") cookie: string,
+    @Headers("origin") origin: string,
+    @Headers("x-csrf-token") csrf: string,
+    @Body() body: unknown,
+  ) {
+    checkOrigin(origin);
+    return this.operations.notificationDevice(cookie, csrf, body);
+  }
+  @Get("notifications/deliver")
+  @Header("Cache-Control", "private, no-store")
+  async deliver(@Headers("authorization") authorization?: string) {
+    const secret = process.env.CRON_SECRET;
+    const expected = Buffer.from("Bearer " + secret);
+    const actual = Buffer.from(authorization ?? "");
+    if (
+      !secret ||
+      actual.length !== expected.length ||
+      !timingSafeEqual(actual, expected)
+    )
+      throw new ForbiddenException();
+    return { processed: await this.operations.deliverNotifications() };
   }
   @Get("conversations")
   @Header("Cache-Control", "private, no-store")

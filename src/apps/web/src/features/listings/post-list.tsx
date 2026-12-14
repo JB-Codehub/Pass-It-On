@@ -21,10 +21,12 @@ export function PostList({
   data,
   send,
   staff = false,
+  focusedPost,
 }: {
   data: Workspace;
   send: Send;
   staff?: boolean;
+  focusedPost?: string;
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false),
@@ -36,6 +38,12 @@ export function PostList({
     [busy, setBusy] = useState(false);
   const posts = data.mine ?? [];
   const drafts = data.composeDrafts ?? [];
+  useEffect(() => {
+    if (focusedPost)
+      document
+        .getElementById("own-post-" + focusedPost)
+        ?.scrollIntoView({ block: "center" });
+  }, [focusedPost]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 5000);
@@ -106,6 +114,9 @@ export function PostList({
         </div>
       )}
       <Feedback>{error}</Feedback>
+      {focusedPost && !posts.some((post) => post.id === focusedPost) && (
+        <Feedback tone="warning">This listing is no longer available.</Feedback>
+      )}
       {!posts.length && !drafts.length && (
         <p className="shopEmpty">
           {data.canPost
@@ -193,7 +204,12 @@ export function PostList({
       {posts
         .filter((p) => !filter || p.status === filter)
         .map((p) => (
-          <div className="demoRow" key={p.id}>
+          <div
+            className="demoRow"
+            key={p.id}
+            id={"own-post-" + p.id}
+            data-highlighted={p.id === focusedPost}
+          >
             <Icon name="box" />
             <div>
               <strong>{p.title}</strong>

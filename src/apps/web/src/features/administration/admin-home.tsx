@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Feedback } from "../feedback/feedback";
 import Link from "next/link";
@@ -15,6 +15,11 @@ import {
   type PublishingTab,
 } from "./publishing";
 import { NotificationCenter } from "./notification-center";
+import {
+  useNotificationBell,
+  type Entry,
+  type Kind,
+} from "./notification-feed";
 import { Inbox } from "../listings/inbox";
 import { PostList } from "../listings/post-list";
 import { SavedItems } from "../listings/saved-items";
@@ -30,12 +35,16 @@ export default function AdminHome({
   initialTab,
   initialAdd,
   inspectCommunity = false,
+  initialNotification,
+  notificationUnavailable = false,
 }: {
   data: Workspace;
   resident?: boolean;
   initialTab?: string;
   initialAdd?: boolean;
   inspectCommunity?: boolean;
+  initialNotification?: Pick<Entry, "id" | "kind" | "target">;
+  notificationUnavailable?: boolean;
 }) {
   const [tab, setTab] = useState(
     initialTab ?? (resident ? "Marketplace" : "Home"),
@@ -61,6 +70,14 @@ export default function AdminHome({
     id: "",
     mode: "Chat" as "Chat" | "Appointment" | "Reservation",
   });
+  const [activeThread, setActiveThread] = useState("");
+  const [focusedPost, setFocusedPost] = useState("");
+  const bell = useNotificationBell(
+    data.canPost ? data.scope : null,
+    data.csrf,
+    tab === "Chat" ? activeThread : "",
+    tab === "Notifications",
+  );
   function search(value: string) {
     if (value) {
       const key = value.toLowerCase();
@@ -110,7 +127,9 @@ export default function AdminHome({
         retry.current.signature = "";
         if (
           body.operation !== "set-saved-item" &&
-          body.operation !== "save-compose-draft"
+          body.operation !== "save-compose-draft" &&
+          body.operation !== "notification-state" &&
+          body.operation !== "read-notification"
         )
           router.refresh();
         return result;
@@ -122,6 +141,57 @@ export default function AdminHome({
     },
     [data.csrf, router],
   );
+  const openNotification = useCallback(
+    (kind: Kind, id: string) => {
+      if (kind === "escalation") {
+        router.push("/admin/deals?case=" + encodeURIComponent(id));
+        return;
+      }
+      if (kind === "listing") {
+        setFocusedPost(id);
+        setTab("Post & Sell");
+        return;
+      }
+      if (kind === "membership") {
+        setTab("Community");
+        return;
+      }
+      if (kind === "announcement") {
+        setTab("Announcements");
+        requestAnimationFrame(() =>
+          document.getElementById("announcement-" + id)?.scrollIntoView(),
+        );
+        return;
+      }
+      setChat({
+        id,
+        mode:
+          kind === "appointments"
+            ? "Appointment"
+            : kind === "reservations"
+              ? "Reservation"
+              : "Chat",
+      });
+      setTab(kind === "transaction" ? "Transactions" : "Chat");
+    },
+    [router],
+  );
+  const opened = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!initialNotification || opened.current === initialNotification.id)
+      return;
+    opened.current = initialNotification.id;
+    void command({
+      operation: "notification-state",
+      action: "read",
+      id: initialNotification.id,
+      communityId: data.scope,
+    }).then((result) => {
+      if (result)
+        openNotification(initialNotification.kind, initialNotification.target);
+      window.dispatchEvent(new Event("pio:notifications"));
+    });
+  }, [initialNotification, command, openNotification, data.scope]);
   async function contact(
     listingId: string,
     mode: "Chat" | "Appointment" | "Reservation",
@@ -159,6 +229,7 @@ export default function AdminHome({
       }}
       staff={!resident}
       messaging={data.canPost}
+      unread={bell.unread}
       search={search}
       changeCommunity={(id) => router.push("/admin?community=" + id)}
       logout={async () => {
@@ -171,6 +242,27 @@ export default function AdminHome({
       }}
     >
       <div className="portal shopPortal">
+        {notificationUnavailable && (
+          <Feedback tone="warning">
+            This notification is no longer available to your account.
+          </Feedback>
+        )}
+        {bell.toast && (
+          <div className="postToast">
+            <span role="status">{bell.toast.title}</span>
+            <button
+              onClick={() => {
+                setTab("Notifications");
+                bell.dismiss();
+              }}
+            >
+              View notifications
+            </button>
+            <button aria-label="Dismiss notification" onClick={bell.dismiss}>
+              ×
+            </button>
+          </div>
+        )}
         {tab === "Marketplace" && (
           <Browse
             data={data}
@@ -196,13 +288,24 @@ export default function AdminHome({
             send={command}
             threadId={chat.id}
             mode={chat.mode}
+            onActive={setActiveThread}
           />
         )}
         {tab === "Transactions" && data.canPost && (
-          <Inbox data={data} send={command} threadId="" mode="Transactions" />
+          <Inbox
+            data={data}
+            send={command}
+            threadId={chat.id}
+            mode="Transactions"
+          />
         )}
         {tab === "Post & Sell" && (
-          <PostList data={data} send={command} staff={!resident} />
+          <PostList
+            data={data}
+            send={command}
+            staff={!resident}
+            focusedPost={focusedPost}
+          />
         )}
         {tab === "Home" && (
           <ShopHome
@@ -212,31 +315,11 @@ export default function AdminHome({
             contact={contact}
           />
         )}
-        {tab === "Notifications" && data.canBuy && (
+        {tab === "Notifications" && data.canPost && (
           <NotificationCenter
             data={data}
             send={command}
-            open={(kind, id) => {
-              if (kind === "announcement") {
-                setTab("Announcements");
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById("announcement-" + id)
-                    ?.scrollIntoView(),
-                );
-              } else {
-                setChat({
-                  id,
-                  mode:
-                    kind === "appointments"
-                      ? "Appointment"
-                      : kind === "reservations"
-                        ? "Reservation"
-                        : "Chat",
-                });
-                setTab("Chat");
-              }
-            }}
+            open={openNotification}
           />
         )}
         {tab === "Offers & services" && (

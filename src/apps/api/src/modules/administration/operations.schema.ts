@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { coordination } from "../listings/coordination.schema";
 import { composeSave } from "../listings/compose-drafts";
+import { kindSchema } from "./notifications";
 const text = (max: number) => z.string().trim().min(1).max(max);
 const scope = z.object({ communityId: z.uuid() });
 const versioned = scope.extend({
@@ -74,9 +75,19 @@ export const commands = z
       .extend({
         operation: z.literal("read-notification"),
         id: z.uuid(),
-        kind: z.enum(["announcement", "chat", "appointments", "reservations"]),
+        kind: kindSchema,
       })
       .strict(),
+    scope
+      .extend({
+        operation: z.literal("notification-state"),
+        action: z.enum(["read", "unread", "read-all", "delete"]),
+        id: z.uuid().optional(),
+      })
+      .strict()
+      .refine(
+        (value) => (value.action === "read-all") === (value.id === undefined),
+      ),
     scope
       .extend({
         operation: z.literal("notification-settings"),

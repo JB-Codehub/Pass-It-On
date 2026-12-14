@@ -24,6 +24,10 @@ AfterAll(async () => {
 Before(async function () {
   this.context = await browser.newContext({
     baseURL: process.env.PIO_WEB_URL || "http://127.0.0.1:3000",
+    ...(process.env.PIO_SANDBOX_VIDEO && {
+      viewport: { width: 1280, height: 800 },
+      recordVideo: { dir: process.env.PIO_SANDBOX_VIDEO, size: { width: 1280, height: 800 } },
+    }),
   });
   this.page = await this.context.newPage();
 });

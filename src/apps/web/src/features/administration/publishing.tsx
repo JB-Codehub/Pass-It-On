@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { Workspace, Send } from "../listings/portal-types";
 import { Icon } from "./shop-shell";
+import { CategorySelect } from "../listings/category-select";
 
 export type PublishingTab = "Providers" | "Services" | "Announcements";
 type Fields = {
@@ -235,23 +236,12 @@ export function Publishing({
                     ))}
                 </select>
               </label>
-              <label>
-                Service category
-                <select
-                  aria-label="Service category"
-                  required
-                  {...register("categoryId")}
-                >
-                  <option value="">Select active category</option>
-                  {data.categories
-                    .filter((c) => c.status === "ACTIVE")
-                    .map((c) => (
-                      <option value={c.id} key={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <CategorySelect
+                label="Service category"
+                hint="Select active category"
+                categories={data.categories}
+                registration={register("categoryId")}
+              />
               <label>
                 Pricing
                 <select {...register("priceType")}>
