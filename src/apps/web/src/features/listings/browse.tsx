@@ -53,6 +53,7 @@ export function Tiles({
               <b>{i.title}</b>
               <small>
                 {i.condition} · {i.category}
+                {i.cross_community && " · Other community"}
               </small>
             </span>
           </button>
@@ -73,6 +74,7 @@ type BrowseProps = {
 function Results({ data, query, popular, search, contact, send }: BrowseProps) {
   const client = useQueryClient();
   const [category, setCategory] = useState(""),
+    [audience, setAudience] = useState<"community" | "global">("community"),
     [condition, setCondition] = useState(""),
     [price, setPrice] = useState(""),
     [more, setMore] = useState(false),
@@ -82,6 +84,7 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
     [selected, select] = useState<Product | null>(null);
   const params = new URLSearchParams({
     community: data.scope ?? "",
+    audience,
     q: query,
     category,
     condition,
@@ -104,7 +107,7 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
     },
   });
   function bookmark(item: Product, compact = false) {
-    if (!data.canPost) return null;
+    if (!data.canPost || item.cross_community) return null;
     return (
       <SaveButton
         title={item.title}
@@ -145,11 +148,16 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
           item={selected}
           bookmark={bookmark(selected)}
           contact={
-            data.canPost && !data.mine?.some((p) => p.id === selected.id)
+            data.canPost &&
+            !selected.cross_community &&
+            !data.mine?.some((p) => p.id === selected.id)
               ? (mode) => contact(selected.id, mode)
               : undefined
           }
         />
+        {selected.cross_community && (
+          <p>This item is listed in another community. You can view it here.</p>
+        )}
       </>
     );
   function control(
@@ -191,6 +199,33 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
           <Icon name="filter" /> Filters
         </button>
       </div>
+      {data.canPost && (
+        <div
+          className="categoryStrip"
+          role="group"
+          aria-label="Marketplace audience"
+        >
+          {(
+            [
+              ["community", "My community"],
+              ["global", "Global marketplace"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={audience === value}
+              onClick={() => {
+                setAudience(value);
+                setCategory("");
+                setPage(1);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {popular.length > 0 && (
         <div>
           <small>Top searches this session</small>
@@ -334,7 +369,9 @@ function Results({ data, query, popular, search, contact, send }: BrowseProps) {
           ) : (
             <p className="shopEmpty">
               {data.scope
-                ? "No matching items in this community."
+                ? audience === "global"
+                  ? "No matching items in Global marketplace."
+                  : "No matching items in this community."
                 : "Select or create a community to browse listings."}
             </p>
           )}

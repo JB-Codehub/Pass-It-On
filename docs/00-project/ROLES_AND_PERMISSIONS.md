@@ -4,8 +4,8 @@
 | Guest | landing, login, valid invitation registration only |
 | Pending member | account security, membership status/support; no private feed |
 | Resident | approved community feed, own drafts, category suggestions, own conversations/deals, report |
-| Super Admin | create/list/update/suspend/archive communities; assign/list/edit/suspend/revoke staff, oversight, audit |
-| Community Admin | authorized community only: resident/invite approval, categories, services, listing moderation, assign verifier, approve/revoke badge, support |
+| Super Admin | platform administration and community administration across communities. Resident-only actions still require approved membership. |
+| Community Admin | assigned communities only: invite Community Admins, manage residents and invitations, and perform community operations such as categories, services, and moderation |
 | Product Verifier | assigned inspection and seller-approved contact only; never own listing; submit findings, no final badge in MVP |
 | Broker Verifier | separately scoped authorized intake, consent and draft submission; no publish authority |
 | Moderator | assigned review recommendation only, no unrestricted private data |

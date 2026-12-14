@@ -18,7 +18,7 @@ import {
 } from "../listings/compose-drafts";
 import { savedItems, setSavedItem } from "../listings/saved-items";
 import { disputeQueue, reviewDispute } from "../listings/deal-exceptions";
-import { browse, catalog } from "../listings/catalog";
+import { browse, catalog, globalMarketplaceAccess } from "../listings/catalog";
 import { passwordStaffEnabled } from "../identity/staff-passkeys";
 import {
   BadRequestException,
@@ -105,9 +105,9 @@ export class OperationsService {
       } = await db.query(
         `SELECT i.id,i.token_hash,i.expires_at,i.max_uses,i.use_count
         FROM invitations i JOIN communities c ON c.id=i.community_id
-        WHERE i.id=$1 AND i.community_id=ANY($2::uuid[]) AND c.status='ACTIVE'
+        WHERE i.id=$1 AND ($3::boolean OR i.community_id=ANY($2::uuid[])) AND c.status='ACTIVE'
           AND i.kind='RESIDENT' AND i.revoked_at IS NULL AND i.expires_at>now() AND i.use_count<i.max_uses`,
-        [id, actor.grants],
+        [id, actor.grants, actor.platform],
       );
       if (!invite) throw deny();
       const token = invitationShareToken(id);
@@ -168,7 +168,9 @@ export class OperationsService {
         requested ??
         (admin
           ? communities.find(
-              (c) => c.status === "ACTIVE" && a.grants.includes(c.id),
+              (c) =>
+                c.status === "ACTIVE" &&
+                (a.platform || a.grants.includes(c.id)),
             )?.id
           : a.resident);
       const profile = (
@@ -184,7 +186,7 @@ export class OperationsService {
         platform: a.platform,
         communities: communities.map((c) => ({
           ...c,
-          canManage: a.grants.includes(c.id),
+          canManage: admin && (a.platform || a.grants.includes(c.id)),
         })),
         scope: scope ?? null,
       };
@@ -192,7 +194,9 @@ export class OperationsService {
       if (
         !z.uuid().safeParse(scope).success ||
         !communities.some((c) => c.id === scope) ||
-        (admin ? !a.grants.includes(scope) : a.resident !== scope)
+        (admin
+          ? !a.platform && !a.grants.includes(scope)
+          : a.resident !== scope)
       )
         throw deny();
       const members = admin
@@ -228,7 +232,7 @@ export class OperationsService {
           a.resident === scope
             ? (
                 await db.query(
-                  `SELECT l.id,l.title,l.description,l.category_id,l.condition,l.status,l.version,l.price_amount,l.price_type,l.moderation_reason,l.available_from,l.available_until,l.collect_by,
+                  `SELECT l.id,l.title,l.description,l.category_id,l.condition,l.status,l.version,l.price_amount,l.price_type,l.moderation_reason,l.available_from,l.available_until,l.collect_by,l.global_marketplace,
                     EXISTS(SELECT FROM listing_reservations h WHERE h.listing_id=l.id AND h.status='ACTIVE' AND ${activeHold}) AS reserved,
                     COALESCE((SELECT json_agg(json_build_object('id',m.id,'type',m.content_type) ORDER BY m.position) FROM listing_media m WHERE m.listing_id=l.id AND m.version=l.version),'[]') AS media
                     FROM listings l WHERE l.community_id=$1 AND l.seller_id=$2 ORDER BY l.created_at DESC,l.id`,
@@ -265,16 +269,13 @@ export class OperationsService {
       throw new BadRequestException("Invalid marketplace filters.");
     return this.transaction(async (db) => {
       const a = await this.actor(db, cookie);
-      if (
-        a.resident !== parsed.data.community &&
-        !a.grants.includes(parsed.data.community)
-      )
-        throw deny();
-      return catalog(
-        db,
-        parsed.data,
-        a.resident === parsed.data.community ? a.id : null,
-      );
+      const resident = a.resident === parsed.data.community;
+      const allowed =
+        parsed.data.audience === "global"
+          ? resident
+          : resident || a.platform || a.grants.includes(parsed.data.community);
+      if (!allowed) throw deny();
+      return catalog(db, parsed.data, resident ? a.id : null);
     });
   }
   async favorites(cookie: string, query: unknown) {
@@ -297,8 +298,16 @@ export class OperationsService {
       const {
         rows: [file],
       } = await db.query(
-        `SELECT m.bytes,m.content_type FROM listing_media m JOIN listings l ON l.id=m.listing_id AND l.version=m.version JOIN categories cat ON cat.id=l.category_id AND cat.status='ACTIVE' JOIN communities c ON c.id=l.community_id AND c.status='ACTIVE' WHERE m.id=$1 AND ((l.status='PUBLISHED' AND l.community_id=$2) OR (l.status='DRAFT' AND l.community_id=$2 AND l.seller_id=$4) OR (l.status IN ('PUBLISHED','PENDING_REVIEW') AND l.community_id=ANY($3::uuid[])))`,
-        [id, a.resident, a.grants, a.id],
+        `SELECT m.bytes,m.content_type FROM listing_media m
+        JOIN listings l ON l.id=m.listing_id AND l.version=m.version
+        JOIN categories cat ON cat.id=l.category_id AND cat.community_id=l.community_id AND cat.status='ACTIVE'
+        JOIN communities c ON c.id=l.community_id AND c.status='ACTIVE'
+        WHERE m.id=$1 AND (
+          (l.status='PUBLISHED' AND (l.community_id=$2 OR ($2::uuid IS NOT NULL AND ${globalMarketplaceAccess})))
+          OR (l.status='DRAFT' AND l.community_id=$2 AND l.seller_id=$4)
+          OR (l.status IN ('PUBLISHED','PENDING_REVIEW') AND ($5::boolean OR l.community_id=ANY($3::uuid[])))
+        )`,
+        [id, a.resident, a.grants, a.id, a.platform],
       );
       if (!file) throw deny();
       return file;
@@ -333,18 +342,11 @@ export class OperationsService {
           cmd.operation === "edit-listing" ||
           cmd.operation === "submit-draft" ||
           cmd.operation === "retire-post";
-        if (
-          (cmd.operation === "grant" ||
-            cmd.operation === "invite-admin" ||
-            cmd.operation === "activate-community") &&
-          !a.platform
-        )
-          throw deny();
+        if (cmd.operation === "activate-community" && !a.platform) throw deny();
         if (
           resident
             ? a.resident !== scope
-            : !a.grants.includes(scope) &&
-              !(cmd.operation === "review-handover-dispute" && a.platform)
+            : !a.platform && !a.grants.includes(scope)
         )
           throw deny();
         const active = await db.query(
@@ -674,6 +676,7 @@ export class OperationsService {
           cmd.availableFrom ?? null,
           cmd.availableUntil ?? null,
           cmd.collectBy ?? null,
+          cmd.globalMarketplace ?? null,
         ];
         if (cmd.operation === "edit-listing") {
           const locked = await db.query(
@@ -699,18 +702,18 @@ export class OperationsService {
           cmd.operation === "edit-listing"
             ? await db.query(
                 `UPDATE listings l SET title=$4,description=$5,category_id=$3,condition=$6,price_type=$7,price_amount=$8,
-            available_from=$10,available_until=$11,collect_by=$12,moderation_reason=NULL,version=l.version+1,
+            available_from=$10,available_until=$11,collect_by=$12,global_marketplace=COALESCE($13,l.global_marketplace),moderation_reason=NULL,version=l.version+1,
             status=CASE WHEN l.status='PUBLISHED' THEN 'PENDING_REVIEW' WHEN $9::boolean THEN 'DRAFT'
             WHEN cm.post_approval='AUTO' OR (cm.post_approval='HYBRID' AND cm.auto_category_id=$3::uuid AND $8::numeric<=cm.auto_price_limit)
             THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END
-            FROM communities cm WHERE l.id=$13 AND cm.id=l.community_id AND l.community_id=$1 AND l.seller_id=$2 RETURNING l.*`,
+            FROM communities cm WHERE l.id=$14 AND cm.id=l.community_id AND l.community_id=$1 AND l.seller_id=$2 RETURNING l.*`,
                 [...values, cmd.id],
               )
             : await db.query(
-                `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by)
+                `INSERT INTO listings(community_id,seller_id,category_id,title,description,condition,price_type,price_amount,status,available_from,available_until,collect_by,global_marketplace)
  SELECT $1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN 'DRAFT'
   WHEN post_approval='AUTO' OR (post_approval='HYBRID' AND auto_category_id=$3::uuid AND $8::numeric<=auto_price_limit)
-  THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END,$10,$11,$12 FROM communities WHERE id=$1 RETURNING *`,
+  THEN 'PUBLISHED' ELSE 'PENDING_REVIEW' END,$10,$11,$12,COALESCE($13,false) FROM communities WHERE id=$1 RETURNING *`,
                 values,
               );
         await db.query(

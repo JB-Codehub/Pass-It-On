@@ -14,6 +14,7 @@ export type ListingFields = {
   availableFrom: string;
   availableUntil: string;
   collectBy: string;
+  globalMarketplace: boolean;
 };
 export type WorkingDraft = {
   id: string;

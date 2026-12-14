@@ -20,6 +20,7 @@ export const composeSave = z.strictObject({
     availableFrom: localTime,
     availableUntil: localTime,
     collectBy: localTime,
+    globalMarketplace: z.boolean().default(false),
   }),
   media: z
     .array(

@@ -41,7 +41,10 @@ export function derive(password: string, salt: string) {
 const eligible = `FROM invitations i JOIN communities c ON c.id=i.community_id
  WHERE i.token_hash=$1 AND i.revoked_at IS NULL
  AND (i.kind='RESIDENT' OR EXISTS(SELECT FROM user_role_assignments r JOIN users u ON u.id=r.user_id
- WHERE r.user_id=i.created_by AND r.role_code='SUPER_ADMIN' AND r.revoked_at IS NULL AND r.suspended_at IS NULL AND u.status='ACTIVE'))
+ WHERE r.user_id=i.created_by AND (r.role_code='SUPER_ADMIN' OR
+   (r.role_code='COMMUNITY_ADMIN' AND r.community_id=i.community_id))
+   AND r.revoked_at IS NULL AND r.suspended_at IS NULL AND u.status='ACTIVE'
+ FOR SHARE OF r,u))
  AND i.expires_at>clock_timestamp() AND c.status='ACTIVE'`;
 
 @Injectable()
