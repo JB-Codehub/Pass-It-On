@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { sendNotification } from "web-push";
 import { z } from "zod";
 import {
   notificationEligible,
@@ -104,7 +103,7 @@ export function planRetry(
 export async function drainPush(
   db: Pool,
   scheduled = false,
-  provider = sendNotification,
+  provider?: typeof import("web-push").sendNotification,
 ) {
   if (scheduled) {
     await notifyAnnouncement(db);
@@ -122,6 +121,8 @@ export async function drainPush(
        RETURNING d.event_id,d.subscription_id,d.attempts`,
     [lease],
   );
+  if (!rows.length) return 0;
+  const send = provider ?? (await import("web-push")).sendNotification;
   async function deliver(job: {
     event_id: string;
     subscription_id: string;
@@ -155,7 +156,7 @@ export async function drainPush(
       target && trustedPushEndpoint(target.endpoint) ? "accepted" : "skipped";
     if (target && outcome === "accepted") {
       try {
-        await provider(
+        await send(
           {
             endpoint: target.endpoint,
             keys: { p256dh: target.p256dh, auth: target.auth },
