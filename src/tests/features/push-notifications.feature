@@ -7,3 +7,4 @@ Feature: Notification history and authorized links
     Given two registered and approved residents of this community
     When staff sends two real community notifications
     Then the buyer can manage the notification history and resume a trusted link after login
+    And a new notification appears as a foreground toast

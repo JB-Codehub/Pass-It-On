@@ -2,20 +2,16 @@ import { When, Then } from "@cucumber/cucumber";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-When("staff sends two real community notifications", async function () {
-  const scope = new URL(this.page.url()).searchParams.get("community");
+async function publishNotice(admin, titles) {
+  const scope = new URL(admin.url()).searchParams.get("community");
   assert(scope);
-  const workspace = await this.page.request.get(
+  const workspace = await admin.request.get(
     "/api/v1/workspace?mode=admin&community=" + scope,
   );
   assert.equal(workspace.status(), 200);
   const { csrf } = await workspace.json();
-  const buyer = this.buyer;
-  await buyer.getByRole("button", { name: "Notifications", exact: true }).click();
-  await buyer.getByRole("button", { name: "All", exact: true }).waitFor();
-  await buyer.context().setOffline(true);
-  for (const title of ["Garden notice alpha", "Garden notice beta"]) {
-    const response = await this.page.request.post("/api/v1/workspace", {
+  for (const title of titles) {
+    const response = await admin.request.post("/api/v1/workspace", {
       headers: {
         origin: process.env.PIO_WEB_URL,
         "X-CSRF-Token": csrf,
@@ -31,7 +27,18 @@ When("staff sends two real community notifications", async function () {
     });
     assert(response.ok());
   }
-  await buyer.context().setOffline(false);
+}
+
+When("staff sends two real community notifications", async function () {
+  const buyer = this.buyer;
+  await buyer.getByRole("button", { name: "Notifications", exact: true }).click();
+  await buyer.getByRole("button", { name: "All", exact: true }).waitFor();
+  await buyer.context().setOffline(true);
+  try {
+    await publishNotice(this.page, ["Garden notice alpha", "Garden notice beta"]);
+  } finally {
+    await buyer.context().setOffline(false);
+  }
 });
 
 Then(
@@ -103,3 +110,18 @@ Then(
     await remove.waitFor({ state: "hidden" });
   },
 );
+
+Then("a new notification appears as a foreground toast", async function () {
+  const buyer = this.buyer;
+  await buyer.bringToFront();
+  await Promise.all([
+    buyer.waitForResponse((response) => response.ok() &&
+      new URL(response.url()).pathname === "/api/v1/notifications"),
+    buyer.goto("/marketplace"),
+  ]);
+  await publishNotice(this.page, ["Garden notice live"]);
+  const toast = buyer.getByRole("status").filter({ hasText: "Garden notice live" });
+  await toast.waitFor({ timeout: 18000 });
+  await buyer.getByRole("button", { name: "View notifications", exact: true }).click();
+  await buyer.getByRole("heading", { name: "Notifications", exact: true }).waitFor();
+});

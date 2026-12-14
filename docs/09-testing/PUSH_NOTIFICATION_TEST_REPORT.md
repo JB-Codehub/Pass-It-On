@@ -3,7 +3,7 @@
 ## Results on 14 December 2026
 
 - Lint, repository formatting check, typecheck and build passed. All 28 unit and isolated PostgreSQL tests passed.
-- All 21 Cucumber scenarios and 97 steps passed in Chromium. The recorded sandbox replay passed its 27 steps.
+- All 21 Cucumber scenarios and 98 steps passed in Chromium. The recorded sandbox replay passed its 27 steps.
 - The Vercel demo passed API and landing-page smoke checks, administrator sign-in, notification history access and a Chromium-simulated push on the deployed service worker. Vercel reported a successful manual execution of the active 15-minute delivery schedule.
 - The demo catalogue was empty during the hosted check. A synthetic published item confirmed the preview in the isolated browser run.
 
@@ -11,7 +11,7 @@
 
 | Requirement | Executable evidence |
 | --- | --- |
-| PN-027–066, notification center | Cucumber covers real announcement history, the bell, read/unread, mark all, deletion, and the empty unread state. |
+| PN-027–066, notification center | Cucumber covers real announcement history, the bell, read/unread, mark all, deletion, and the empty unread state, and the foreground toast. |
 | PN-070, PN-073, PN-087, PN-095, PN-102, PN-104, PN-105 | Isolated PostgreSQL covers transaction rollback, deduplication, backoff, expired endpoints, rejected access and revoked sessions. |
 | PN-084 and PN-105, navigation and ownership | Cucumber covers login recovery and a rejected request from a different user. |
 | PN-001–026 and PN-130–168, browser delivery and devices | Unit tests exercise the worker's payload and click handlers. Physical OS delivery, installed iOS/Android permission prompts, browser-closed delivery and hardware cross-device verification remain open. |
