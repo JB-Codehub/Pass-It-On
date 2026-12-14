@@ -1,5 +1,12 @@
 # PWA notification verification
 
+## Results on 14 December 2026
+
+- Lint, repository formatting check, typecheck and build passed. All 28 unit and isolated PostgreSQL tests passed.
+- All 21 Cucumber scenarios and 97 steps passed in Chromium. The recorded sandbox replay passed its 27 steps.
+- The Vercel demo passed API and landing-page smoke checks, administrator sign-in, notification history access and a Chromium-simulated push on the deployed service worker. Vercel reported a successful manual execution of the active 15-minute delivery schedule.
+- The demo catalogue was empty during the hosted check. A synthetic published item confirmed the preview in the isolated browser run.
+
 ## Coverage
 
 | Requirement | Executable evidence |

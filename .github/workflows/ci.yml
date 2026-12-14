@@ -19,7 +19,7 @@ jobs:
           POSTGRES_PASSWORD: pio_ci_only
           POSTGRES_DB: pio_development
         ports:
-          - 55432:5432
+          - 5432/tcp
         options: >-
           --health-cmd "pg_isready -U pio_ci -d pio_development"
           --health-interval 3s
@@ -32,9 +32,12 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: |
+      - name: Configure the isolated PostgreSQL URL
+        env:
+          PIO_CI_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
           mkdir -p .local
-          printf '%s\n' 'postgresql://pio_ci:pio_ci_only@127.0.0.1:55432/pio_development' > .local/database-url
+          printf 'postgresql://pio_ci:pio_ci_only@127.0.0.1:%s/pio_development\n' "$PIO_CI_POSTGRES_PORT" > .local/database-url
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
